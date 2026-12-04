@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>KKW PYQ Portal — Agri & Allied Staff</title>
+<title>KKW Staff Portal — Agri & Allied Staff</title>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <style>
@@ -157,6 +157,9 @@ tr:hover td{background:rgba(109,40,217,0.03)}
 .badge-ok{background:#ecfdf5;color:#047857}
 .badge-soon{background:var(--bg2);color:var(--text3)}
 .badge-course{background:#ede9fe;color:#6d28d9;margin:2px 3px 2px 0;white-space:nowrap}
+.badge-type-regular{background:#ede9fe;color:#5b21b6}
+.badge-type-midterm{background:#e0f2fe;color:#0369a1}
+.badge-type-supplementary{background:#fef3c7;color:#b45309}
 .btn-sm{padding:6px 12px;border-radius:20px;font-size:0.75rem;font-weight:700;border:none;cursor:pointer;transition:all .15s}
 .btn-edit{background:var(--p-light);color:var(--p2)}
 .btn-edit:hover{background:var(--p);color:#fff}
@@ -205,6 +208,15 @@ tr:hover td{background:rgba(109,40,217,0.03)}
 .search-input:focus{border-color:var(--p);box-shadow:0 0 0 3px rgba(109,40,217,0.1);background-color:#fff}
 .btn-refresh{padding:9px 14px;border-radius:30px;background:#fff;border:1.5px solid var(--border);color:var(--text2);font-weight:700;font-size:0.82rem;cursor:pointer}
 .btn-refresh:hover{border-color:var(--p);color:var(--p);background:var(--p-light)}
+
+/* Paper type tabs */
+.type-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;background:var(--bg2);padding:6px;border-radius:14px;border:1px solid var(--border)}
+.type-tab{flex:1;min-width:110px;text-align:center;padding:10px 14px;border-radius:10px;font-weight:700;font-size:0.84rem;color:var(--text2);cursor:pointer;border:none;background:transparent;transition:all .18s;display:flex;align-items:center;justify-content:center;gap:6px}
+.type-tab:hover{color:var(--p);background:rgba(109,40,217,0.06)}
+.type-tab.active{background:#fff;color:var(--p);box-shadow:0 2px 10px var(--shadow);border:1px solid var(--border2)}
+.type-tab .tab-count{font-size:0.72rem;font-weight:800;background:var(--p-light);color:var(--p2);padding:2px 7px;border-radius:20px;min-width:22px}
+.type-tab.active .tab-count{background:var(--p);color:#fff}
+.type-hint{font-size:0.8rem;color:var(--text3);margin-bottom:12px;font-weight:500}
 /* ─── FOOTER (from student portal) ─── */
 .site-footer{
   margin-top:auto;
@@ -310,7 +322,7 @@ tr:hover td{background:rgba(109,40,217,0.03)}
       <img class="logo-img" id="login-logo-img" src="" alt="KKW Logo" style="display:none"
            onerror="this.style.display='none';document.getElementById('login-logo-fallback').style.display='inline-flex'">
       <div class="mark-fallback" id="login-logo-fallback">KKW</div>
-      <h1>PYQ Staff Portal</h1>
+      <h1>Staff Portal</h1>
       <div class="sub">K.K. Wagh Agriculture &amp; Allied Colleges</div>
       <div class="tag">Agri · ABM · Horti · Engg · Biotech · Food Tech</div>
     </div>
@@ -346,7 +358,7 @@ tr:hover td{background:rgba(109,40,217,0.03)}
              onerror="this.style.display='none';document.getElementById('nav-logo-fallback').style.display='flex'">
         <div class="mark-fallback" id="nav-logo-fallback">KKW</div>
         <div class="nav-brand-text">
-          <h2>PYQ Portal</h2>
+          <h2>Staff Portal</h2>
           <div class="nav-sub">Agri &amp; Allied Colleges</div>
         </div>
       </div>
@@ -399,10 +411,22 @@ tr:hover td{background:rgba(109,40,217,0.03)}
         <div class="page-header">
           <div>
             <h1>Manage Papers</h1>
-            <p>View, edit or delete question papers according to your role</p>
+            <p>Regular, Mid Term &amp; Supplementary · view, edit or delete by role</p>
           </div>
           <button class="btn-add" onclick="openPaperModal()">+ Add New Paper</button>
         </div>
+        <div class="type-tabs" id="type-tabs" role="tablist">
+          <button type="button" class="type-tab active" data-type="regular" onclick="setPaperType('regular')" role="tab" aria-selected="true">
+            📄 Regular <span class="tab-count" id="count-regular">0</span>
+          </button>
+          <button type="button" class="type-tab" data-type="midterm" onclick="setPaperType('midterm')" role="tab" aria-selected="false">
+            📝 Mid Term <span class="tab-count" id="count-midterm">0</span>
+          </button>
+          <button type="button" class="type-tab" data-type="supplementary" onclick="setPaperType('supplementary')" role="tab" aria-selected="false">
+            📑 Supplementary <span class="tab-count" id="count-supplementary">0</span>
+          </button>
+        </div>
+        <p class="type-hint" id="type-hint">Showing regular end-semester papers. Switch tabs to manage Mid Term or Supplementary material.</p>
         <div class="search-row">
           <input type="text" class="search-input" id="paper-search" placeholder="Search by title, year, branch..." oninput="filterPapers()">
           <button class="btn-refresh" onclick="loadPapers()">↻ Refresh</button>
@@ -534,6 +558,14 @@ tr:hover td{background:rgba(109,40,217,0.03)}
     <form id="paper-form" onsubmit="return submitPaper(event)">
       <input type="hidden" id="edit-id" value="">
       <div class="form-group"><label>Title *</label><input type="text" id="p-title" required placeholder="e.g. Cell Biology"></div>
+      <div class="form-group">
+        <label>Paper Type *</label>
+        <select id="p-type" required>
+          <option value="regular">Regular (End Semester)</option>
+          <option value="midterm">Mid Term</option>
+          <option value="supplementary">Supplementary</option>
+        </select>
+      </div>
       <div class="form-row-3">
         <div class="form-group"><label>University *</label>
           <select id="p-university" required>
@@ -579,7 +611,7 @@ tr:hover td{background:rgba(109,40,217,0.03)}
 <div class="toast" id="toast"></div>
 
 <script>
-const API_URL = 'https://script.google.com/macros/s/AKfycbwi095kzAA7qX4cTW_4cRR5LvptzeqgLVSinwMvw3QKYEIlK1fJkZKfVgO6ouGBWT46/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbxB2IumJZzeTvCYXYMVyuIIpk22_jYe5QcG3nyrAcJb_tP-LYxOSjkyT9qL4kaKN2cmFg/exec';
 /* Set official college logo URL here (PNG/SVG). Leave empty for KKW badge fallback. */
 const LOGO_URL = 'https://agri.kkwagh.edu.in/assets/front_end/images/logo.png';
 
@@ -591,12 +623,23 @@ const COURSE_LABELS = {
   btech_biotech: 'B.Tech Biotechnology',
   btech_food: 'B.Tech Food Technology'
 };
+const TYPE_LABELS = {
+  regular: 'Regular',
+  midterm: 'Mid Term',
+  supplementary: 'Supplementary'
+};
+const TYPE_HINTS = {
+  regular: 'Showing regular end-semester papers. Switch tabs to manage Mid Term or Supplementary material.',
+  midterm: 'Showing Mid Term papers. Use the tabs above to switch category.',
+  supplementary: 'Showing Supplementary papers. Use the tabs above to switch category.'
+};
 const CHART_COLORS = ['#6d28d9','#0ea5e9','#059669','#d97706','#dc2626','#8b5cf6','#ec4899','#14b8a6'];
 
 let currentUser = null;
 let allPapers = [];
 let filteredPapers = [];
 let chartInstances = {};
+let currentPaperType = 'regular';  // active tab on Manage Papers
 
 /* Safe session storage — works even when page is sandboxed (no allow-same-origin) */
 const _memSession = {};
@@ -620,6 +663,24 @@ function showToast(msg, type = 'success') {
 }
 function escapeHTML(str) {
   return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+function normalizeType(t) {
+  const v = String(t || 'regular').toLowerCase().trim();
+  if (v === 'midterm' || v === 'mid term' || v === 'mid-term' || v === 'mid') return 'midterm';
+  if (v === 'supplementary' || v === 'supplement' || v === 'supp') return 'supplementary';
+  return 'regular';
+}
+function setPaperType(type) {
+  currentPaperType = normalizeType(type);
+  document.querySelectorAll('.type-tab').forEach(tab => {
+    const on = tab.dataset.type === currentPaperType;
+    tab.classList.toggle('active', on);
+    tab.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  const hint = document.getElementById('type-hint');
+  if (hint) hint.textContent = TYPE_HINTS[currentPaperType] || TYPE_HINTS.regular;
+  filterPapers();
+  updateTypeCounts();
 }
 async function api(action, data = {}) {
   const body = { action, ...data };
@@ -706,6 +767,7 @@ function openPaperModal(paper = null) {
     document.getElementById('modal-title').textContent = 'Edit Paper';
     document.getElementById('edit-id').value = paper.id || '';
     document.getElementById('p-title').value = paper.title || '';
+    document.getElementById('p-type').value = normalizeType(paper.type || paper.category || 'regular');
     document.getElementById('p-year').value = paper.year || '';
     document.getElementById('p-semester').value = paper.semester || '';
     document.getElementById('p-university').value = paper.university || 'MPKV Rahuri';
@@ -715,6 +777,7 @@ function openPaperModal(paper = null) {
   } else {
     document.getElementById('modal-title').textContent = 'Add New Paper';
     document.getElementById('p-university').value = 'MPKV Rahuri';
+    document.getElementById('p-type').value = currentPaperType || 'regular';
   }
   modal.classList.add('open');
   document.body.style.overflow = 'hidden';
@@ -753,6 +816,9 @@ function logout() {
   safeSession.remove('kkw_session');
   destroyCharts();
   closeSidebar();
+  // Always hide admin-only nav on logout so next user doesn't see it
+  const navUsers = document.getElementById('nav-users');
+  if (navUsers) navUsers.classList.add('hidden');
   document.getElementById('app').style.display = 'none';
   document.getElementById('login-screen').style.display = 'flex';
   document.getElementById('login-form').reset();
@@ -761,10 +827,17 @@ function enterApp() {
   document.getElementById('login-screen').style.display = 'none';
   document.getElementById('app').style.display = 'flex';
   const name = currentUser.full_name || currentUser.user_id;
+  const role = String(currentUser.role || '').toLowerCase().trim();
+  currentUser.role = role; // normalize
   document.getElementById('display-welcome').textContent = 'Welcome, ' + name;
-  document.getElementById('display-role').textContent = currentUser.role;
-  document.getElementById('dash-welcome').textContent = 'Hello ' + name + " — here's your PYQ overview for K.K. Wagh Agri & Allied Colleges.";
-  if (currentUser.role === 'admin') document.getElementById('nav-users').classList.remove('hidden');
+  document.getElementById('display-role').textContent = role;
+  document.getElementById('dash-welcome').textContent = 'Hello ' + name + " — here's your PYQs & Materials overview for K.K. Wagh Agri & Allied Colleges.";
+  // User Management ONLY for admin — always set explicitly
+  const navUsers = document.getElementById('nav-users');
+  if (navUsers) {
+    if (role === 'admin') navUsers.classList.remove('hidden');
+    else navUsers.classList.add('hidden');
+  }
   showPage('dashboard');
   loadDashboard();
 }
@@ -787,7 +860,11 @@ function showPage(page) {
   const active = document.querySelector('.side-item[data-page="' + page + '"]');
   if (active) active.classList.add('active');
   closeSidebar();
-  if (page === 'papers') loadPapers();
+  if (page === 'papers') {
+    // Ensure tab UI matches currentPaperType before loading
+    setPaperType(currentPaperType || 'regular');
+    loadPapers();
+  }
   if (page === 'users') loadUsers();
   if (page === 'dashboard' && allPapers.length) renderCharts(allPapers);
 }
@@ -826,23 +903,35 @@ async function loadDashboard() {
   try {
     const data = await api('getDashboard');
     const stats = data.stats || {};
+    // Prefer live counts from papers when available
+    let typeCounts = { regular: 0, midterm: 0, supplementary: 0 };
+    try {
+      const papersData = await api('getPapers');
+      allPapers = (papersData.papers || []).map(p => ({ ...p, type: paperTypeOf(p) }));
+      allPapers.forEach(p => { typeCounts[paperTypeOf(p)]++; });
+      renderCharts(allPapers);
+      updateTypeCounts();
+    } catch (e) {}
+    const total = stats.total != null ? stats.total : allPapers.length;
+    const available = stats.available != null ? stats.available : allPapers.filter(p => p.pdf_url).length;
     document.getElementById('stats-grid').innerHTML =
-      '<div class="stat-card"><div class="num">' + (stats.total || 0) + '</div><div class="label">Total Papers</div></div>' +
-      '<div class="stat-card"><div class="num">' + (stats.available || 0) + '</div><div class="label">With PDF</div></div>' +
-      '<div class="stat-card"><div class="num">' + (stats.my_college || 0) + '</div><div class="label">My College</div></div>' +
-      '<div class="stat-card"><div class="num">' + (stats.this_year || 0) + '</div><div class="label">Current Year</div></div>';
+      '<div class="stat-card"><div class="num">' + total + '</div><div class="label">Total Papers</div></div>' +
+      '<div class="stat-card"><div class="num">' + available + '</div><div class="label">With PDF</div></div>' +
+      '<div class="stat-card"><div class="num">' + (typeCounts.regular || 0) + '</div><div class="label">Regular</div></div>' +
+      '<div class="stat-card"><div class="num">' + (typeCounts.midterm || 0) + '</div><div class="label">Mid Term</div></div>' +
+      '<div class="stat-card"><div class="num">' + (typeCounts.supplementary || 0) + '</div><div class="label">Supplementary</div></div>' +
+      '<div class="stat-card"><div class="num">' + (stats.my_college || 0) + '</div><div class="label">My College</div></div>';
     document.getElementById('dash-subtitle').textContent =
-      currentUser.role === 'admin' ? 'Full system overview · Agri & Allied' :
+      currentUser.role === 'admin' ? 'Full system overview · Regular · Mid Term · Supplementary' :
       'Showing data for ' + (currentUser.college_code || 'your college') + ' · Agri & Allied';
     const recent = data.recent || [];
     document.getElementById('recent-list').innerHTML = recent.length
-      ? recent.map(p => '<div style="padding:8px 0;border-bottom:1px solid var(--border)">' + escapeHTML(p.title) + ' <small style="color:var(--text3)">• Sem ' + p.semester + ' • ' + p.year + '</small></div>').join('')
+      ? recent.map(p => {
+          const t = TYPE_LABELS[paperTypeOf(p)] || 'Regular';
+          return '<div style="padding:8px 0;border-bottom:1px solid var(--border)">' + escapeHTML(p.title) +
+            ' <small style="color:var(--text3)">• ' + t + ' • Sem ' + escapeHTML(p.semester) + ' • ' + escapeHTML(p.year) + '</small></div>';
+        }).join('')
       : 'No recent papers';
-    try {
-      const papersData = await api('getPapers');
-      allPapers = papersData.papers || [];
-      renderCharts(allPapers);
-    } catch (e) {}
   } catch (err) {
     showToast(err.message, 'error');
   }
@@ -859,15 +948,23 @@ function exportDashboard() {
   if (!allPapers.length) { showToast('No data to export yet — open Dashboard again', 'error'); return; }
   const roleScope = currentUser.role === 'admin' ? 'all-colleges' : (currentUser.college_code || 'college');
   const stamp = new Date().toISOString().slice(0,10);
+  const byType = { regular: 0, midterm: 0, supplementary: 0 };
+  allPapers.forEach(p => { byType[paperTypeOf(p)]++; });
   const summary = {
     exported_at: new Date().toISOString(),
     exported_by: currentUser.full_name || currentUser.user_id,
     role: currentUser.role,
     scope: roleScope,
-    totals: { total: allPapers.length, with_pdf: allPapers.filter(p => p.pdf_url).length, without_pdf: allPapers.filter(p => !p.pdf_url).length },
+    totals: {
+      total: allPapers.length,
+      with_pdf: allPapers.filter(p => p.pdf_url).length,
+      without_pdf: allPapers.filter(p => !p.pdf_url).length,
+      by_type: byType
+    },
     by_course: {}, by_semester: {}, by_year: {},
     papers: allPapers.map(p => ({
       title: p.title, year: p.year, semester: p.semester,
+      type: TYPE_LABELS[paperTypeOf(p)],
       course: (p.course || []).map(c => COURSE_LABELS[c] || c),
       university: p.university || '', pdf_url: p.pdf_url || '',
       status: p.pdf_url ? 'Available' : 'Coming Soon'
@@ -879,9 +976,10 @@ function exportDashboard() {
     const y = p.year || 'Unknown'; summary.by_year[y] = (summary.by_year[y] || 0) + 1;
   });
   downloadBlob(JSON.stringify(summary, null, 2), 'pyq-dashboard-' + roleScope + '-' + stamp + '.json', 'application/json');
-  const headers = ['Title','Year','Semester','Courses','University','PDF Status','PDF URL'];
+  const headers = ['Title','Type','Year','Semester','Courses','University','PDF Status','PDF URL'];
   const rows = allPapers.map(p => [
-    '"' + (p.title||'').replace(/"/g,'""') + '"', p.year || '', p.semester || '',
+    '"' + (p.title||'').replace(/"/g,'""') + '"', TYPE_LABELS[paperTypeOf(p)],
+    p.year || '', p.semester || '',
     '"' + (p.course||[]).map(c => COURSE_LABELS[c]||c).join('; ') + '"',
     p.university || '', p.pdf_url ? 'Available' : 'Coming Soon', p.pdf_url || ''
   ].join(','));
@@ -892,23 +990,37 @@ function exportPapers() {
   if (!filteredPapers.length && !allPapers.length) { showToast('No papers to export', 'error'); return; }
   const list = filteredPapers.length ? filteredPapers : allPapers;
   const stamp = new Date().toISOString().slice(0,10);
-  const headers = ['Title','Year','Semester','Courses','University','PDF Status','PDF URL'];
+  const typeSlug = currentPaperType || 'all';
+  const headers = ['Title','Type','Year','Semester','Courses','University','PDF Status','PDF URL'];
   const rows = list.map(p => [
-    '"' + (p.title||'').replace(/"/g,'""') + '"', p.year || '', p.semester || '',
+    '"' + (p.title||'').replace(/"/g,'""') + '"', TYPE_LABELS[paperTypeOf(p)],
+    p.year || '', p.semester || '',
     '"' + (p.course||[]).map(c => COURSE_LABELS[c]||c).join('; ') + '"',
     p.university || '', p.pdf_url ? 'Available' : 'Coming Soon', p.pdf_url || ''
   ].join(','));
-  downloadBlob([headers.join(','), ...rows].join('\n'), 'pyq-papers-' + stamp + '.csv', 'text/csv;charset=utf-8');
+  downloadBlob([headers.join(','), ...rows].join('\n'), 'pyq-' + typeSlug + '-' + stamp + '.csv', 'text/csv;charset=utf-8');
   showToast('Papers CSV exported');
 }
 function courseBadges(courses) {
   if (!courses || !courses.length) return '—';
   return courses.map(c => '<span class="badge badge-course">' + escapeHTML(COURSE_LABELS[c] || c) + '</span>').join(' ');
 }
+function paperTypeOf(p) {
+  return normalizeType(p.type || p.category || 'regular');
+}
+function updateTypeCounts() {
+  const counts = { regular: 0, midterm: 0, supplementary: 0 };
+  allPapers.forEach(p => { counts[paperTypeOf(p)] = (counts[paperTypeOf(p)] || 0) + 1; });
+  ['regular','midterm','supplementary'].forEach(t => {
+    const el = document.getElementById('count-' + t);
+    if (el) el.textContent = counts[t] || 0;
+  });
+}
 function renderPapersTable(list) {
   const tbody = document.getElementById('papers-tbody');
   if (!list.length) {
-    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:30px;color:var(--text3)">No papers found</td></tr>';
+    const label = TYPE_LABELS[currentPaperType] || 'papers';
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:30px;color:var(--text3)">No ' + escapeHTML(label) + ' papers found. Click “+ Add New Paper” to create one.</td></tr>';
     return;
   }
   const canEdit = ['admin','principal','staff'].includes(currentUser.role);
@@ -932,25 +1044,27 @@ async function loadPapers() {
   tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:30px;color:var(--text3)">Loading...</td></tr>';
   try {
     const data = await api('getPapers');
-    allPapers = data.papers || [];
-    filteredPapers = allPapers;
+    // Normalize type on every paper so older backend data without type still works
+    allPapers = (data.papers || []).map(p => ({ ...p, type: paperTypeOf(p) }));
     document.getElementById('paper-search').value = '';
-    renderPapersTable(filteredPapers);
+    updateTypeCounts();
+    filterPapers();
   } catch (err) {
     tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--danger)">' + escapeHTML(err.message) + '</td></tr>';
   }
 }
 function filterPapers() {
   const q = document.getElementById('paper-search').value.trim().toLowerCase();
-  if (!q) filteredPapers = allPapers;
-  else {
-    filteredPapers = allPapers.filter(p =>
+  let list = allPapers.filter(p => paperTypeOf(p) === currentPaperType);
+  if (q) {
+    list = list.filter(p =>
       (p.title || '').toLowerCase().includes(q) ||
       (p.year || '').toLowerCase().includes(q) ||
       String(p.semester || '').includes(q) ||
       (p.course || []).some(c => (COURSE_LABELS[c] || c).toLowerCase().includes(q))
     );
   }
+  filteredPapers = list;
   renderPapersTable(filteredPapers);
 }
 function editPaper(idx) {
@@ -977,13 +1091,16 @@ async function submitPaper(e) {
   try {
     const selectedCourses = getSelectedCourses();
     if (!selectedCourses.length) throw new Error('Please select at least one branch');
+    const paperType = normalizeType(document.getElementById('p-type').value);
     const payload = {
       title: document.getElementById('p-title').value.trim(),
       year: document.getElementById('p-year').value.trim(),
       semester: document.getElementById('p-semester').value,
       course: selectedCourses,
       pdf_url: document.getElementById('p-pdf').value.trim(),
-      university: document.getElementById('p-university').value
+      university: document.getElementById('p-university').value,
+      type: paperType,
+      category: paperType   // alias for backends that use either field
     };
     const editId = document.getElementById('edit-id').value;
     if (editId) {
@@ -994,8 +1111,13 @@ async function submitPaper(e) {
       await api('addPaper', payload);
       showToast('Paper added successfully');
     }
+    // Keep the tab on the type just saved
+    currentPaperType = paperType;
     closePaperModal();
-    if (!document.getElementById('page-papers').classList.contains('hidden')) loadPapers();
+    if (!document.getElementById('page-papers').classList.contains('hidden')) {
+      setPaperType(paperType);   // refresh tab UI + filter
+      loadPapers();
+    }
     loadDashboard();
   } catch (err) {
     showToast(err.message, 'error');
