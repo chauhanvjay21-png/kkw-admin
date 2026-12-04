@@ -139,10 +139,28 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
 .stat-card .label{font-size:0.7rem;color:var(--text3);font-weight:700;text-transform:uppercase;letter-spacing:0.7px;margin-top:3px}
 
 .charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:22px}
+@media(min-width:1100px){.charts-grid{grid-template-columns:1fr 1fr 1fr}}
 @media(max-width:800px){.charts-grid{grid-template-columns:1fr}}
 .chart-card{background:#fff;border:1px solid var(--border);border-radius:18px;padding:18px 18px 12px;box-shadow:0 6px 18px var(--shadow)}
 .chart-card h3{font-family:'Syne',sans-serif;font-size:0.95rem;font-weight:800;margin-bottom:12px;color:var(--text)}
 .chart-wrap{position:relative;height:220px}
+.stat-card.stat-type-regular .num{background:linear-gradient(135deg,#5b21b6,#6d28d9);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.stat-card.stat-type-midterm .num{background:linear-gradient(135deg,#0369a1,#0ea5e9);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.stat-card.stat-type-supp .num{background:linear-gradient(135deg,#b45309,#d97706);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.stat-card .type-hint-mini{font-size:0.65rem;color:var(--text3);font-weight:600;margin-top:2px}
+.type-breakdown{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:22px}
+@media(max-width:700px){.type-breakdown{grid-template-columns:1fr}}
+.type-card{background:#fff;border:1px solid var(--border);border-radius:16px;padding:16px 18px;box-shadow:0 6px 18px var(--shadow);display:flex;align-items:center;gap:14px}
+.type-card .type-icon{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.25rem;flex-shrink:0}
+.type-card.regular .type-icon{background:#ede9fe}
+.type-card.midterm .type-icon{background:#e0f2fe}
+.type-card.supplementary .type-icon{background:#fef3c7}
+.type-card .type-meta .type-name{font-weight:800;font-size:0.88rem;color:var(--text)}
+.type-card .type-meta .type-count{font-family:'Syne',sans-serif;font-size:1.35rem;font-weight:800;line-height:1.2}
+.type-card.regular .type-count{color:#6d28d9}
+.type-card.midterm .type-count{color:#0369a1}
+.type-card.supplementary .type-count{color:#b45309}
+.type-card .type-meta .type-sub{font-size:0.7rem;color:var(--text3);font-weight:600;margin-top:2px}
 
 .panel{background:#fff;border:1px solid var(--border);border-radius:18px;padding:20px;box-shadow:0 8px 24px var(--shadow);margin-bottom:20px}
 .panel h3{font-family:'Syne',sans-serif;font-size:1.05rem;font-weight:800;margin-bottom:14px;display:flex;align-items:center;gap:8px}
@@ -395,11 +413,39 @@ tr:hover td{background:rgba(109,40,217,0.03)}
           </div>
         </div>
         <div class="stats-grid" id="stats-grid"></div>
+        <div class="type-breakdown" id="type-breakdown">
+          <div class="type-card regular">
+            <div class="type-icon">📄</div>
+            <div class="type-meta">
+              <div class="type-name">Regular (PYQ)</div>
+              <div class="type-count" id="dash-count-regular">0</div>
+              <div class="type-sub">End-semester papers</div>
+            </div>
+          </div>
+          <div class="type-card midterm">
+            <div class="type-icon">📝</div>
+            <div class="type-meta">
+              <div class="type-name">Mid Term</div>
+              <div class="type-count" id="dash-count-midterm">0</div>
+              <div class="type-sub">Mid-term exams</div>
+            </div>
+          </div>
+          <div class="type-card supplementary">
+            <div class="type-icon">📑</div>
+            <div class="type-meta">
+              <div class="type-name">Supplementary</div>
+              <div class="type-count" id="dash-count-supplementary">0</div>
+              <div class="type-sub">Supply / re-exam papers</div>
+            </div>
+          </div>
+        </div>
         <div class="charts-grid">
+          <div class="chart-card"><h3>Papers by Type</h3><div class="chart-wrap"><canvas id="chart-type"></canvas></div></div>
           <div class="chart-card"><h3>Papers by Branch</h3><div class="chart-wrap"><canvas id="chart-course"></canvas></div></div>
           <div class="chart-card"><h3>PDF Availability</h3><div class="chart-wrap"><canvas id="chart-pdf"></canvas></div></div>
           <div class="chart-card"><h3>By Semester</h3><div class="chart-wrap"><canvas id="chart-sem"></canvas></div></div>
           <div class="chart-card"><h3>By Academic Year</h3><div class="chart-wrap"><canvas id="chart-year"></canvas></div></div>
+          <div class="chart-card"><h3>Type × PDF Status</h3><div class="chart-wrap"><canvas id="chart-type-pdf"></canvas></div></div>
         </div>
         <div class="panel">
           <h3>📈 Recent Activity</h3>
@@ -875,63 +921,249 @@ function destroyCharts() {
 function renderCharts(papers) {
   destroyCharts();
   if (typeof Chart === 'undefined') return;
+
+  // ── Counts by type (Regular / Mid Term / Supplementary) ──
+  const typeCount = { regular: 0, midterm: 0, supplementary: 0 };
+  papers.forEach(p => { typeCount[paperTypeOf(p)] = (typeCount[paperTypeOf(p)] || 0) + 1; });
+
+  // ── Branch counts ──
   const courseCount = {};
   papers.forEach(p => { (p.course || []).forEach(c => { const label = COURSE_LABELS[c] || c; courseCount[label] = (courseCount[label] || 0) + 1; }); });
   const courseLabels = Object.keys(courseCount);
   const courseData = Object.values(courseCount);
+
+  // ── PDF availability ──
   const withPdf = papers.filter(p => p.pdf_url).length;
   const withoutPdf = papers.length - withPdf;
+
+  // ── Semester ──
   const semCount = {};
   papers.forEach(p => { const s = String(p.semester || '?'); semCount[s] = (semCount[s] || 0) + 1; });
   const semLabels = Object.keys(semCount).sort((a,b) => Number(a)-Number(b));
   const semData = semLabels.map(k => semCount[k]);
+
+  // ── Academic year ──
   const yearCount = {};
   papers.forEach(p => { const y = p.year || 'Unknown'; yearCount[y] = (yearCount[y] || 0) + 1; });
   const yearLabels = Object.keys(yearCount).sort().reverse();
   const yearData = yearLabels.map(k => yearCount[k]);
+
+  // ── Type × PDF (stacked-style grouped bars) ──
+  const typePdf = {
+    regular: { with: 0, without: 0 },
+    midterm: { with: 0, without: 0 },
+    supplementary: { with: 0, without: 0 }
+  };
+  papers.forEach(p => {
+    const t = paperTypeOf(p);
+    if (p.pdf_url) typePdf[t].with++;
+    else typePdf[t].without++;
+  });
+
   const commonOpts = { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } } };
+  const barScaleOpts = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      y: { beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: 'rgba(109,40,217,0.06)' } },
+      x: { grid: { display: false } }
+    }
+  };
+
+  // Papers by Type (doughnut)
+  const ctxType = document.getElementById('chart-type');
+  if (ctxType) {
+    chartInstances.type = new Chart(ctxType, {
+      type: 'doughnut',
+      data: {
+        labels: ['Regular (PYQ)', 'Mid Term', 'Supplementary'],
+        datasets: [{
+          data: [typeCount.regular, typeCount.midterm, typeCount.supplementary],
+          backgroundColor: ['#6d28d9', '#0ea5e9', '#d97706'],
+          borderWidth: 0
+        }]
+      },
+      options: Object.assign({}, commonOpts, { cutout: '55%' })
+    });
+  }
+
+  // Papers by Branch
   const ctxCourse = document.getElementById('chart-course');
-  if (ctxCourse) chartInstances.course = new Chart(ctxCourse, { type: 'doughnut', data: { labels: courseLabels, datasets: [{ data: courseData, backgroundColor: CHART_COLORS, borderWidth: 0 }] }, options: Object.assign({}, commonOpts, { cutout: '55%' }) });
+  if (ctxCourse) {
+    chartInstances.course = new Chart(ctxCourse, {
+      type: 'doughnut',
+      data: { labels: courseLabels, datasets: [{ data: courseData, backgroundColor: CHART_COLORS, borderWidth: 0 }] },
+      options: Object.assign({}, commonOpts, { cutout: '55%' })
+    });
+  }
+
+  // PDF Availability
   const ctxPdf = document.getElementById('chart-pdf');
-  if (ctxPdf) chartInstances.pdf = new Chart(ctxPdf, { type: 'doughnut', data: { labels: ['With PDF', 'Coming Soon'], datasets: [{ data: [withPdf, withoutPdf], backgroundColor: ['#059669', '#c4b5fd'], borderWidth: 0 }] }, options: Object.assign({}, commonOpts, { cutout: '55%' }) });
+  if (ctxPdf) {
+    chartInstances.pdf = new Chart(ctxPdf, {
+      type: 'doughnut',
+      data: {
+        labels: ['With PDF', 'Coming Soon'],
+        datasets: [{ data: [withPdf, withoutPdf], backgroundColor: ['#059669', '#c4b5fd'], borderWidth: 0 }]
+      },
+      options: Object.assign({}, commonOpts, { cutout: '55%' })
+    });
+  }
+
+  // By Semester
   const ctxSem = document.getElementById('chart-sem');
-  if (ctxSem) chartInstances.sem = new Chart(ctxSem, { type: 'bar', data: { labels: semLabels.map(s => 'Sem ' + s), datasets: [{ label: 'Papers', data: semData, backgroundColor: '#6d28d9', borderRadius: 8, maxBarThickness: 36 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: 'rgba(109,40,217,0.06)' } }, x: { grid: { display: false } } } } });
+  if (ctxSem) {
+    chartInstances.sem = new Chart(ctxSem, {
+      type: 'bar',
+      data: {
+        labels: semLabels.map(s => 'Sem ' + s),
+        datasets: [{ label: 'Papers', data: semData, backgroundColor: '#6d28d9', borderRadius: 8, maxBarThickness: 36 }]
+      },
+      options: barScaleOpts
+    });
+  }
+
+  // By Academic Year
   const ctxYear = document.getElementById('chart-year');
-  if (ctxYear) chartInstances.year = new Chart(ctxYear, { type: 'bar', data: { labels: yearLabels, datasets: [{ label: 'Papers', data: yearData, backgroundColor: '#0ea5e9', borderRadius: 8, maxBarThickness: 36 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: 'rgba(14,165,233,0.08)' } }, x: { grid: { display: false } } } } });
+  if (ctxYear) {
+    chartInstances.year = new Chart(ctxYear, {
+      type: 'bar',
+      data: {
+        labels: yearLabels,
+        datasets: [{ label: 'Papers', data: yearData, backgroundColor: '#0ea5e9', borderRadius: 8, maxBarThickness: 36 }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          y: { beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: 'rgba(14,165,233,0.08)' } },
+          x: { grid: { display: false } }
+        }
+      }
+    });
+  }
+
+  // Type × PDF Status (grouped bar)
+  const ctxTypePdf = document.getElementById('chart-type-pdf');
+  if (ctxTypePdf) {
+    chartInstances.typePdf = new Chart(ctxTypePdf, {
+      type: 'bar',
+      data: {
+        labels: ['Regular', 'Mid Term', 'Supplementary'],
+        datasets: [
+          {
+            label: 'With PDF',
+            data: [typePdf.regular.with, typePdf.midterm.with, typePdf.supplementary.with],
+            backgroundColor: '#059669',
+            borderRadius: 6,
+            maxBarThickness: 28
+          },
+          {
+            label: 'Coming Soon',
+            data: [typePdf.regular.without, typePdf.midterm.without, typePdf.supplementary.without],
+            backgroundColor: '#c4b5fd',
+            borderRadius: 6,
+            maxBarThickness: 28
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } },
+        scales: {
+          y: { beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: 'rgba(109,40,217,0.06)' }, stacked: false },
+          x: { grid: { display: false } }
+        }
+      }
+    });
+  }
 }
 async function loadDashboard() {
   try {
     const data = await api('getDashboard');
     const stats = data.stats || {};
-    // Prefer live counts from papers when available
+
+    // Always load live papers so type breakdown (Regular / Mid Term / Supplementary) is accurate
     let typeCounts = { regular: 0, midterm: 0, supplementary: 0 };
+    let pdfByType = {
+      regular: { with: 0, without: 0 },
+      midterm: { with: 0, without: 0 },
+      supplementary: { with: 0, without: 0 }
+    };
     try {
       const papersData = await api('getPapers');
       allPapers = (papersData.papers || []).map(p => ({ ...p, type: paperTypeOf(p) }));
-      allPapers.forEach(p => { typeCounts[paperTypeOf(p)]++; });
+      allPapers.forEach(p => {
+        const t = paperTypeOf(p);
+        typeCounts[t] = (typeCounts[t] || 0) + 1;
+        if (p.pdf_url) pdfByType[t].with++;
+        else pdfByType[t].without++;
+      });
       renderCharts(allPapers);
       updateTypeCounts();
-    } catch (e) {}
-    const total = stats.total != null ? stats.total : allPapers.length;
-    const available = stats.available != null ? stats.available : allPapers.filter(p => p.pdf_url).length;
+    } catch (e) {
+      // keep zeros if papers fail; still show dashboard shell
+    }
+
+    const total = allPapers.length || (stats.total != null ? stats.total : 0);
+    const available = allPapers.length
+      ? allPapers.filter(p => p.pdf_url).length
+      : (stats.available != null ? stats.available : 0);
+    const comingSoon = total - available;
+
+    // Top stats row
     document.getElementById('stats-grid').innerHTML =
       '<div class="stat-card"><div class="num">' + total + '</div><div class="label">Total Papers</div></div>' +
       '<div class="stat-card"><div class="num">' + available + '</div><div class="label">With PDF</div></div>' +
-      '<div class="stat-card"><div class="num">' + (typeCounts.regular || 0) + '</div><div class="label">Regular</div></div>' +
-      '<div class="stat-card"><div class="num">' + (typeCounts.midterm || 0) + '</div><div class="label">Mid Term</div></div>' +
-      '<div class="stat-card"><div class="num">' + (typeCounts.supplementary || 0) + '</div><div class="label">Supplementary</div></div>' +
-      '<div class="stat-card"><div class="num">' + (stats.my_college || 0) + '</div><div class="label">My College</div></div>';
+      '<div class="stat-card"><div class="num">' + comingSoon + '</div><div class="label">Coming Soon</div></div>' +
+      '<div class="stat-card"><div class="num">' + (stats.my_college != null ? stats.my_college : total) + '</div><div class="label">My College</div></div>';
+
+    // Dedicated type breakdown cards (Regular / Mid Term / Supplementary)
+    const setDashCount = (id, n, withPdf, withoutPdf) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = n;
+      // update subtitle under each type card
+      const card = el && el.closest('.type-card');
+      if (card) {
+        const sub = card.querySelector('.type-sub');
+        if (sub) sub.textContent = (withPdf || 0) + ' PDF · ' + (withoutPdf || 0) + ' soon';
+      }
+    };
+    setDashCount('dash-count-regular', typeCounts.regular || 0, pdfByType.regular.with, pdfByType.regular.without);
+    setDashCount('dash-count-midterm', typeCounts.midterm || 0, pdfByType.midterm.with, pdfByType.midterm.without);
+    setDashCount('dash-count-supplementary', typeCounts.supplementary || 0, pdfByType.supplementary.with, pdfByType.supplementary.without);
+
     document.getElementById('dash-subtitle').textContent =
-      currentUser.role === 'admin' ? 'Full system overview · Regular · Mid Term · Supplementary' :
-      'Showing data for ' + (currentUser.college_code || 'your college') + ' · Agri & Allied';
-    const recent = data.recent || [];
+      currentUser.role === 'admin'
+        ? 'Full system overview · Regular (PYQ) · Mid Term · Supplementary'
+        : 'Showing data for ' + (currentUser.college_code || 'your college') + ' · Regular · Mid Term · Supplementary';
+
+    // Recent activity — prefer live papers if backend recent is empty / missing type
+    let recent = data.recent || [];
+    if ((!recent || !recent.length) && allPapers.length) {
+      recent = allPapers.slice().sort((a, b) => {
+        // rough recency: prefer higher year then higher semester
+        const ya = String(a.year || '');
+        const yb = String(b.year || '');
+        if (ya !== yb) return yb.localeCompare(ya);
+        return Number(b.semester || 0) - Number(a.semester || 0);
+      }).slice(0, 8);
+    }
+    const typeBadgeClass = { regular: 'badge-type-regular', midterm: 'badge-type-midterm', supplementary: 'badge-type-supplementary' };
     document.getElementById('recent-list').innerHTML = recent.length
       ? recent.map(p => {
-          const t = TYPE_LABELS[paperTypeOf(p)] || 'Regular';
-          return '<div style="padding:8px 0;border-bottom:1px solid var(--border)">' + escapeHTML(p.title) +
-            ' <small style="color:var(--text3)">• ' + t + ' • Sem ' + escapeHTML(p.semester) + ' • ' + escapeHTML(p.year) + '</small></div>';
+          const tKey = paperTypeOf(p);
+          const t = TYPE_LABELS[tKey] || 'Regular';
+          const badgeCls = typeBadgeClass[tKey] || 'badge-type-regular';
+          return '<div style="padding:10px 0;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">' +
+            '<div><strong>' + escapeHTML(p.title) + '</strong>' +
+            ' <small style="color:var(--text3)">· Sem ' + escapeHTML(p.semester) + ' · ' + escapeHTML(p.year) + '</small></div>' +
+            '<span class="badge ' + badgeCls + '">' + escapeHTML(t) + '</span></div>';
         }).join('')
-      : 'No recent papers';
+      : '<div style="padding:8px 0;color:var(--text3)">No recent papers yet. Add Regular, Mid Term or Supplementary papers from Manage Papers.</div>';
   } catch (err) {
     showToast(err.message, 'error');
   }
