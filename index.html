@@ -330,35 +330,63 @@ tr:hover td{background:rgba(109,40,217,0.03)}
   .footer-inner{grid-template-columns:1fr}
   .site-footer{padding:40px 18px 24px}
 }
+
+/* ── Notices (login + admin) ── */
+.login-notices{
+  width:100%;max-width:420px;margin:0 auto 18px;position:relative;z-index:2;
+}
+.login-notices-title{
+  font-size:0.72rem;font-weight:800;text-transform:uppercase;letter-spacing:1.2px;
+  color:#ede9fe;margin-bottom:10px;text-align:center;opacity:0.95;
+}
+.notice-card{
+  background:rgba(255,255,255,0.97);border:1px solid rgba(255,255,255,0.5);
+  border-radius:14px;padding:12px 14px;margin-bottom:10px;
+  box-shadow:0 8px 24px rgba(0,0,0,0.18);text-align:left;
+}
+.notice-card.high{border-left:4px solid #dc2626}
+.notice-card.normal{border-left:4px solid var(--p)}
+.notice-card .n-title{font-weight:800;font-size:0.9rem;color:var(--text);margin-bottom:4px}
+.notice-card .n-body{font-size:0.82rem;color:var(--text2);line-height:1.45;white-space:pre-wrap}
+.notice-card .n-meta{font-size:0.68rem;color:var(--text3);margin-top:8px;font-weight:600}
+.login-notices.empty{display:none}
+.badge-priority-high{background:#fef2f2;color:#dc2626}
+.badge-priority-normal{background:var(--p-light);color:var(--p2)}
 </style>
 </head>
 <body>
 
 <div id="login-screen">
-  <div class="login-card">
-    <div class="login-logo">
-      <img class="logo-img" id="login-logo-img" src="" alt="KKW Logo" style="display:none"
-           onerror="this.style.display='none';document.getElementById('login-logo-fallback').style.display='inline-flex'">
-      <div class="mark-fallback" id="login-logo-fallback">KKW</div>
-      <h1>Staff Portal</h1>
-      <div class="sub">K.K. Wagh Agriculture &amp; Allied Colleges</div>
-      <div class="tag">Agri · ABM · Horti · Engg · Biotech · Food Tech</div>
+  <div style="width:100%;max-width:420px;display:flex;flex-direction:column;align-items:stretch">
+    <div class="login-notices empty" id="login-notices">
+      <div class="login-notices-title">📢 Announcements</div>
+      <div id="login-notices-list"></div>
     </div>
-    <div class="login-error" id="login-error"></div>
-    <form id="login-form" onsubmit="return handleLogin(event)">
-      <div class="form-group">
-        <label>User ID</label>
-        <input type="text" id="login-userid" placeholder="e.g. principal.agri" required autocomplete="username">
+    <div class="login-card">
+      <div class="login-logo">
+        <img class="logo-img" id="login-logo-img" src="" alt="KKW Logo" style="display:none"
+             onerror="this.style.display='none';document.getElementById('login-logo-fallback').style.display='inline-flex'">
+        <div class="mark-fallback" id="login-logo-fallback">KKW</div>
+        <h1>Staff Portal</h1>
+        <div class="sub">K.K. Wagh Agriculture &amp; Allied Colleges</div>
+        <div class="tag">Agri · ABM · Horti · Engg · Biotech · Food Tech</div>
       </div>
-      <div class="form-group">
-        <label>Password</label>
-        <input type="password" id="login-password" placeholder="••••••••" required autocomplete="current-password">
+      <div class="login-error" id="login-error"></div>
+      <form id="login-form" onsubmit="return handleLogin(event)">
+        <div class="form-group">
+          <label>User ID</label>
+          <input type="text" id="login-userid" placeholder="e.g. principal.agri" required autocomplete="username">
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="login-password" placeholder="••••••••" required autocomplete="current-password">
+        </div>
+        <button type="submit" class="btn-primary" id="login-btn">Sign In</button>
+      </form>
+      <div class="login-footer">
+        Authorized personnel only · Contact Admin for access<br>
+        <span style="opacity:0.85;margin-top:6px;display:inline-block">Developed by <strong style="color:var(--p2)">CTS Solutions</strong></span>
       </div>
-      <button type="submit" class="btn-primary" id="login-btn">Sign In</button>
-    </form>
-    <div class="login-footer">
-      Authorized personnel only · Contact Admin for access<br>
-      <span style="opacity:0.85;margin-top:6px;display:inline-block">Developed by <strong style="color:var(--p2)">CTS Solutions</strong></span>
     </div>
   </div>
 </div>
@@ -396,6 +424,7 @@ tr:hover td{background:rgba(109,40,217,0.03)}
     <aside class="sidebar" id="sidebar">
       <div class="side-item active" data-page="dashboard" onclick="showPage('dashboard')"><span class="icon">📊</span> Dashboard</div>
       <div class="side-item" data-page="papers" onclick="showPage('papers')"><span class="icon">📄</span> Manage Papers</div>
+      <div class="side-item hidden" data-page="notices" id="nav-notices" onclick="showPage('notices')"><span class="icon">📢</span> Notices</div>
       <div class="side-item hidden" data-page="users" id="nav-users" onclick="showPage('users')"><span class="icon">👥</span> User Management</div>
     </aside>
 
@@ -483,6 +512,49 @@ tr:hover td{background:rgba(109,40,217,0.03)}
             <table>
               <thead><tr><th>Title</th><th>Sem</th><th>Year</th><th>Course(s)</th><th>PDF</th><th>Actions</th></tr></thead>
               <tbody id="papers-tbody"><tr><td colspan="6" style="text-align:center;padding:30px;color:var(--text3)">Loading...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="page-notices" class="page hidden">
+        <div class="page-header">
+          <div>
+            <h1>Notices</h1>
+            <p>Admin only · announcements appear on the login page for everyone</p>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>➕ Publish New Notice</h3>
+          <form id="notice-form" onsubmit="return createNotice(event)">
+            <div class="form-grid">
+              <div class="form-group full"><label>Title *</label><input type="text" id="n-title" required placeholder="e.g. Exam timetable update"></div>
+              <div class="form-group full"><label>Message *</label><textarea id="n-message" required rows="4" placeholder="Write the announcement shown on the login page..."></textarea></div>
+              <div class="form-group"><label>Priority</label>
+                <select id="n-priority">
+                  <option value="normal">Normal</option>
+                  <option value="high">High (highlighted)</option>
+                </select>
+              </div>
+              <div class="form-group"><label>Status</label>
+                <select id="n-active">
+                  <option value="true">Active (show on login)</option>
+                  <option value="false">Inactive (hidden)</option>
+                </select>
+              </div>
+            </div>
+            <button type="submit" class="btn-primary" style="width:auto;padding:11px 24px;margin-top:10px">Publish Notice</button>
+          </form>
+        </div>
+        <div class="panel">
+          <h3>Existing Notices</h3>
+          <div class="search-row">
+            <button class="btn-refresh" onclick="loadNoticesAdmin()">↻ Refresh</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Title</th><th>Priority</th><th>Posted</th><th>By</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody id="notices-tbody"><tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text3)">Loading...</td></tr></tbody>
             </table>
           </div>
         </div>
@@ -657,7 +729,7 @@ tr:hover td{background:rgba(109,40,217,0.03)}
 <div class="toast" id="toast"></div>
 
 <script>
-const API_URL = 'https://script.google.com/macros/s/AKfycbxB2IumJZzeTvCYXYMVyuIIpk22_jYe5QcG3nyrAcJb_tP-LYxOSjkyT9qL4kaKN2cmFg/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbyLgKEOyuXXF8ARqyLBTsRqWGobKtzibTk3WY1oJ2zh-DYDRmyS85ZZB8-ojxQT8_5tFA/exec';
 /* Set official college logo URL here (PNG/SVG). Leave empty for KKW badge fallback. */
 const LOGO_URL = 'https://agri.kkwagh.edu.in/assets/front_end/images/logo.png';
 
@@ -865,9 +937,12 @@ function logout() {
   // Always hide admin-only nav on logout so next user doesn't see it
   const navUsers = document.getElementById('nav-users');
   if (navUsers) navUsers.classList.add('hidden');
+  const navNotices = document.getElementById('nav-notices');
+  if (navNotices) navNotices.classList.add('hidden');
   document.getElementById('app').style.display = 'none';
   document.getElementById('login-screen').style.display = 'flex';
   document.getElementById('login-form').reset();
+  loadPublicNotices(); // refresh announcements on login screen
 }
 function enterApp() {
   document.getElementById('login-screen').style.display = 'none';
@@ -878,11 +953,15 @@ function enterApp() {
   document.getElementById('display-welcome').textContent = 'Welcome, ' + name;
   document.getElementById('display-role').textContent = role;
   document.getElementById('dash-welcome').textContent = 'Hello ' + name + " — here's your PYQs & Materials overview for K.K. Wagh Agri & Allied Colleges.";
-  // User Management ONLY for admin — always set explicitly
+  // Admin-only nav items — always set explicitly
   const navUsers = document.getElementById('nav-users');
-  if (navUsers) {
-    if (role === 'admin') navUsers.classList.remove('hidden');
-    else navUsers.classList.add('hidden');
+  const navNotices = document.getElementById('nav-notices');
+  if (role === 'admin') {
+    if (navUsers) navUsers.classList.remove('hidden');
+    if (navNotices) navNotices.classList.remove('hidden');
+  } else {
+    if (navUsers) navUsers.classList.add('hidden');
+    if (navNotices) navNotices.classList.add('hidden');
   }
   showPage('dashboard');
   loadDashboard();
@@ -912,6 +991,7 @@ function showPage(page) {
     loadPapers();
   }
   if (page === 'users') loadUsers();
+  if (page === 'notices') loadNoticesAdmin();
   if (page === 'dashboard' && allPapers.length) renderCharts(allPapers);
 }
 function destroyCharts() {
@@ -1407,6 +1487,108 @@ async function disableUser(userId) {
     showToast(err.message, 'error');
   }
 }
+
+/* ── Public notices on login page (no auth required) ── */
+async function loadPublicNotices() {
+  const wrap = document.getElementById('login-notices');
+  const list = document.getElementById('login-notices-list');
+  if (!wrap || !list) return;
+  try {
+    const data = await api('getPublicNotices');
+    const notices = (data.notices || []).filter(n => n.active !== false && n.active !== 'FALSE' && String(n.active).toLowerCase() !== 'false');
+    if (!notices.length) {
+      wrap.classList.add('empty');
+      list.innerHTML = '';
+      return;
+    }
+    wrap.classList.remove('empty');
+    list.innerHTML = notices.map(n => {
+      const pri = (n.priority || 'normal').toLowerCase() === 'high' ? 'high' : 'normal';
+      const when = n.posted_at ? new Date(n.posted_at).toLocaleString() : '';
+      return '<div class="notice-card ' + pri + '">' +
+        '<div class="n-title">' + escapeHTML(n.title || 'Notice') + '</div>' +
+        '<div class="n-body">' + escapeHTML(n.message || '') + '</div>' +
+        '<div class="n-meta">' + (when ? escapeHTML(when) : '') + (n.posted_by ? ' · ' + escapeHTML(n.posted_by) : '') + '</div>' +
+        '</div>';
+    }).join('');
+  } catch (err) {
+    // Silent on login page — don't block sign-in if notices fail
+    wrap.classList.add('empty');
+    list.innerHTML = '';
+  }
+}
+
+/* ── Admin notice management ── */
+async function loadNoticesAdmin() {
+  if (currentUser?.role !== 'admin') return;
+  const tbody = document.getElementById('notices-tbody');
+  if (!tbody) return;
+  tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text3)">Loading...</td></tr>';
+  try {
+    const data = await api('listNotices');
+    const notices = data.notices || [];
+    if (!notices.length) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text3)">No notices yet. Publish one above.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = notices.map(n => {
+      const active = !(n.active === false || n.active === 'FALSE' || String(n.active).toLowerCase() === 'false');
+      const pri = (n.priority || 'normal').toLowerCase() === 'high' ? 'high' : 'normal';
+      const when = n.posted_at ? new Date(n.posted_at).toLocaleString() : '—';
+      return '<tr>' +
+        '<td><strong>' + escapeHTML(n.title) + '</strong><div style="font-size:0.78rem;color:var(--text3);margin-top:4px;max-width:320px">' + escapeHTML((n.message || '').slice(0, 120)) + ((n.message || '').length > 120 ? '…' : '') + '</div></td>' +
+        '<td><span class="badge badge-priority-' + pri + '">' + (pri === 'high' ? 'High' : 'Normal') + '</span></td>' +
+        '<td style="font-size:0.8rem">' + escapeHTML(when) + '</td>' +
+        '<td>' + escapeHTML(n.posted_by || '—') + '</td>' +
+        '<td>' + (active ? '<span class="badge badge-ok">Active</span>' : '<span class="badge badge-soon">Hidden</span>') + '</td>' +
+        '<td style="white-space:nowrap">' +
+        '<button class="btn-sm btn-edit" onclick="toggleNotice(\'' + escapeHTML(n.id) + '\')">' + (active ? 'Hide' : 'Show') + '</button> ' +
+        '<button class="btn-sm btn-del" onclick="deleteNotice(\'' + escapeHTML(n.id) + '\')">Delete</button>' +
+        '</td></tr>';
+    }).join('');
+  } catch (err) {
+    tbody.innerHTML = '<tr><td colspan="6" style="color:var(--danger)">' + escapeHTML(err.message) + '</td></tr>';
+  }
+}
+async function createNotice(e) {
+  e.preventDefault();
+  if (currentUser?.role !== 'admin') { showToast('Admin only', 'error'); return false; }
+  try {
+    await api('addNotice', {
+      title: document.getElementById('n-title').value.trim(),
+      message: document.getElementById('n-message').value.trim(),
+      priority: document.getElementById('n-priority').value,
+      active: document.getElementById('n-active').value === 'true'
+    });
+    showToast('Notice published');
+    document.getElementById('notice-form').reset();
+    loadNoticesAdmin();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+  return false;
+}
+async function toggleNotice(id) {
+  if (!confirm('Toggle visibility of this notice on the login page?')) return;
+  try {
+    await api('toggleNotice', { id });
+    showToast('Notice status updated');
+    loadNoticesAdmin();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+async function deleteNotice(id) {
+  if (!confirm('Delete this notice permanently?')) return;
+  try {
+    await api('deleteNotice', { id });
+    showToast('Notice deleted');
+    loadNoticesAdmin();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
 (function init() {
   initBranchChips();
   applyLogo();
@@ -1421,6 +1603,7 @@ async function disableUser(userId) {
   window.addEventListener('resize', () => {
     if (window.innerWidth > 900) closeSidebar();
   });
+  loadPublicNotices(); // show announcements on login for everyone
   const saved = safeSession.get('kkw_session');
   if (saved) {
     try { currentUser = JSON.parse(saved); enterApp(); }
