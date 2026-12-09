@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>KKW Staff Portal — Agri & Allied Staff</title>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -58,6 +59,37 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
 .btn-primary:disabled{opacity:0.6;cursor:not-allowed;transform:none}
 .login-error{background:#fef2f2;color:var(--danger);border:1px solid #fecaca;padding:10px 14px;border-radius:12px;font-size:0.84rem;font-weight:600;margin-bottom:16px;display:none}
 .login-footer{text-align:center;margin-top:18px;font-size:0.75rem;color:var(--text3)}
+
+/* Captcha */
+.captcha-row{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.captcha-box{
+  flex:1;min-height:48px;background:linear-gradient(135deg,#ede9fe 0%,#e0f2fe 100%);
+  border:1.5px dashed var(--border2);border-radius:var(--radius-sm);
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  font-family:'Syne',sans-serif;font-weight:800;font-size:1.35rem;letter-spacing:3px;
+  color:var(--p3);user-select:none;position:relative;overflow:hidden;
+}
+.captcha-box::before{
+  content:'';position:absolute;inset:0;
+  background:repeating-linear-gradient(-45deg,transparent,transparent 8px,rgba(109,40,217,0.04) 8px,rgba(109,40,217,0.04) 16px);
+  pointer-events:none;
+}
+.captcha-box .captcha-text{position:relative;z-index:1;text-shadow:1px 1px 0 rgba(255,255,255,0.8)}
+.btn-captcha-refresh{
+  width:48px;height:48px;border-radius:12px;border:1.5px solid var(--border);
+  background:var(--bg2);color:var(--p);cursor:pointer;display:flex;align-items:center;justify-content:center;
+  transition:all .15s;flex-shrink:0;
+}
+.btn-captcha-refresh:hover{border-color:var(--p);background:var(--p-light);transform:rotate(90deg)}
+.captcha-input-wrap{position:relative}
+.captcha-input-wrap input{padding-left:40px}
+.captcha-input-wrap .fa-shield-halved{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--text3);font-size:0.95rem}
+
+/* Backup / Import buttons */
+.btn-import{padding:9px 16px;border-radius:30px;background:#fff;border:1.5px solid var(--border);color:var(--text2);font-weight:700;font-size:0.82rem;cursor:pointer;transition:all .15s;display:inline-flex;align-items:center;gap:6px}
+.btn-import:hover{border-color:var(--success);color:var(--success);background:#ecfdf5}
+.backup-panel .backup-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.backup-hint{font-size:0.8rem;color:var(--text3);margin-top:8px;line-height:1.45}
 
 #app{display:none;min-height:100vh;flex-direction:column;flex:1}
 .app-nav{position:sticky;top:0;z-index:40;background:rgba(255,255,255,0.94);backdrop-filter:blur(16px);border-bottom:1px solid var(--border);box-shadow:0 4px 20px var(--shadow)}
@@ -359,7 +391,7 @@ tr:hover td{background:rgba(109,40,217,0.03)}
 <div id="login-screen">
   <div style="width:100%;max-width:420px;display:flex;flex-direction:column;align-items:stretch">
     <div class="login-notices empty" id="login-notices">
-      <div class="login-notices-title">📢 Announcements</div>
+      <div class="login-notices-title"><i class="fa-solid fa-bullhorn"></i> Announcements</div>
       <div id="login-notices-list"></div>
     </div>
     <div class="login-card">
@@ -374,14 +406,30 @@ tr:hover td{background:rgba(109,40,217,0.03)}
       <div class="login-error" id="login-error"></div>
       <form id="login-form" onsubmit="return handleLogin(event)">
         <div class="form-group">
-          <label>User ID</label>
+          <label><i class="fa-solid fa-user" style="margin-right:4px;opacity:.7"></i> User ID</label>
           <input type="text" id="login-userid" placeholder="e.g. principal.agri" required autocomplete="username">
         </div>
         <div class="form-group">
-          <label>Password</label>
+          <label><i class="fa-solid fa-lock" style="margin-right:4px;opacity:.7"></i> Password</label>
           <input type="password" id="login-password" placeholder="••••••••" required autocomplete="current-password">
         </div>
-        <button type="submit" class="btn-primary" id="login-btn">Sign In</button>
+        <div class="form-group">
+          <label><i class="fa-solid fa-shield-halved" style="margin-right:4px;opacity:.7"></i> Security Check</label>
+          <div class="captcha-row">
+            <div class="captcha-box" id="captcha-box" aria-live="polite">
+              <span class="captcha-text" id="captcha-display">—</span>
+            </div>
+            <button type="button" class="btn-captcha-refresh" onclick="generateCaptcha()" title="New captcha" aria-label="Refresh captcha">
+              <i class="fa-solid fa-arrows-rotate"></i>
+            </button>
+          </div>
+          <div class="captcha-input-wrap" style="margin-top:10px">
+            <i class="fa-solid fa-shield-halved"></i>
+            <input type="text" id="login-captcha" placeholder="Enter the code above" required autocomplete="off" maxlength="8" spellcheck="false">
+          </div>
+          <small style="display:block;margin-top:6px;font-size:0.72rem;color:var(--text3)">Captcha is unique every time · case-sensitive</small>
+        </div>
+        <button type="submit" class="btn-primary" id="login-btn"><i class="fa-solid fa-right-to-bracket" style="margin-right:8px"></i> Sign In</button>
       </form>
       <div class="login-footer">
         Authorized personnel only · Contact Admin for access<br>
@@ -413,7 +461,7 @@ tr:hover td{background:rgba(109,40,217,0.03)}
           <div class="welcome" id="display-welcome">Welcome</div>
           <div class="role" id="display-role">—</div>
         </div>
-        <button class="btn-logout" onclick="logout()">Logout</button>
+        <button class="btn-logout" onclick="logout()"><i class="fa-solid fa-right-from-bracket"></i> Logout</button>
       </div>
     </div>
   </nav>
@@ -422,10 +470,11 @@ tr:hover td{background:rgba(109,40,217,0.03)}
 
   <div class="app-body">
     <aside class="sidebar" id="sidebar">
-      <div class="side-item active" data-page="dashboard" onclick="showPage('dashboard')"><span class="icon">📊</span> Dashboard</div>
-      <div class="side-item" data-page="papers" onclick="showPage('papers')"><span class="icon">📄</span> Manage Papers</div>
-      <div class="side-item hidden" data-page="notices" id="nav-notices" onclick="showPage('notices')"><span class="icon">📢</span> Notices</div>
-      <div class="side-item hidden" data-page="users" id="nav-users" onclick="showPage('users')"><span class="icon">👥</span> User Management</div>
+      <div class="side-item active" data-page="dashboard" onclick="showPage('dashboard')"><span class="icon"><i class="fa-solid fa-chart-line"></i></span> Dashboard</div>
+      <div class="side-item" data-page="papers" onclick="showPage('papers')"><span class="icon"><i class="fa-solid fa-file-lines"></i></span> Manage Papers</div>
+      <div class="side-item" data-page="backup" onclick="showPage('backup')"><span class="icon"><i class="fa-solid fa-database"></i></span> Backup &amp; Import</div>
+      <div class="side-item hidden" data-page="notices" id="nav-notices" onclick="showPage('notices')"><span class="icon"><i class="fa-solid fa-bullhorn"></i></span> Notices</div>
+      <div class="side-item hidden" data-page="users" id="nav-users" onclick="showPage('users')"><span class="icon"><i class="fa-solid fa-users"></i></span> User Management</div>
     </aside>
 
     <main class="content-area">
@@ -437,14 +486,14 @@ tr:hover td{background:rgba(109,40,217,0.03)}
             <div class="welcome-line" id="dash-welcome"></div>
           </div>
           <div style="display:flex;gap:10px;flex-wrap:wrap">
-            <button class="btn-export" onclick="exportDashboard()" title="Export stats & paper list">⬇ Export Data</button>
-            <button class="btn-add" onclick="openPaperModal()">+ Add New Paper</button>
+            <button class="btn-export" onclick="exportDashboard()" title="Export stats & paper list"><i class="fa-solid fa-file-export"></i> Export Data</button>
+            <button class="btn-add" onclick="openPaperModal()"><i class="fa-solid fa-plus"></i> Add New Paper</button>
           </div>
         </div>
         <div class="stats-grid" id="stats-grid"></div>
         <div class="type-breakdown" id="type-breakdown">
           <div class="type-card regular">
-            <div class="type-icon">📄</div>
+            <div class="type-icon"><i class="fa-solid fa-file-lines"></i></div>
             <div class="type-meta">
               <div class="type-name">Regular (PYQ)</div>
               <div class="type-count" id="dash-count-regular">0</div>
@@ -452,7 +501,7 @@ tr:hover td{background:rgba(109,40,217,0.03)}
             </div>
           </div>
           <div class="type-card midterm">
-            <div class="type-icon">📝</div>
+            <div class="type-icon"><i class="fa-solid fa-pen-to-square"></i></div>
             <div class="type-meta">
               <div class="type-name">Mid Term</div>
               <div class="type-count" id="dash-count-midterm">0</div>
@@ -460,7 +509,7 @@ tr:hover td{background:rgba(109,40,217,0.03)}
             </div>
           </div>
           <div class="type-card supplementary">
-            <div class="type-icon">📑</div>
+            <div class="type-icon"><i class="fa-solid fa-copy"></i></div>
             <div class="type-meta">
               <div class="type-name">Supplementary</div>
               <div class="type-count" id="dash-count-supplementary">0</div>
@@ -469,15 +518,15 @@ tr:hover td{background:rgba(109,40,217,0.03)}
           </div>
         </div>
         <div class="charts-grid">
-          <div class="chart-card"><h3>Papers by Type</h3><div class="chart-wrap"><canvas id="chart-type"></canvas></div></div>
-          <div class="chart-card"><h3>Papers by Branch</h3><div class="chart-wrap"><canvas id="chart-course"></canvas></div></div>
-          <div class="chart-card"><h3>PDF Availability</h3><div class="chart-wrap"><canvas id="chart-pdf"></canvas></div></div>
-          <div class="chart-card"><h3>By Semester</h3><div class="chart-wrap"><canvas id="chart-sem"></canvas></div></div>
-          <div class="chart-card"><h3>By Academic Year</h3><div class="chart-wrap"><canvas id="chart-year"></canvas></div></div>
-          <div class="chart-card"><h3>Type × PDF Status</h3><div class="chart-wrap"><canvas id="chart-type-pdf"></canvas></div></div>
+          <div class="chart-card"><h3><i class="fa-solid fa-chart-pie" style="margin-right:6px;opacity:.7"></i>Papers by Type</h3><div class="chart-wrap"><canvas id="chart-type"></canvas></div></div>
+          <div class="chart-card"><h3><i class="fa-solid fa-graduation-cap" style="margin-right:6px;opacity:.7"></i>Papers by Branch</h3><div class="chart-wrap"><canvas id="chart-course"></canvas></div></div>
+          <div class="chart-card"><h3><i class="fa-solid fa-file-pdf" style="margin-right:6px;opacity:.7"></i>PDF Availability</h3><div class="chart-wrap"><canvas id="chart-pdf"></canvas></div></div>
+          <div class="chart-card"><h3><i class="fa-solid fa-layer-group" style="margin-right:6px;opacity:.7"></i>By Semester</h3><div class="chart-wrap"><canvas id="chart-sem"></canvas></div></div>
+          <div class="chart-card"><h3><i class="fa-solid fa-calendar" style="margin-right:6px;opacity:.7"></i>By Academic Year</h3><div class="chart-wrap"><canvas id="chart-year"></canvas></div></div>
+          <div class="chart-card"><h3><i class="fa-solid fa-chart-column" style="margin-right:6px;opacity:.7"></i>Type × PDF Status</h3><div class="chart-wrap"><canvas id="chart-type-pdf"></canvas></div></div>
         </div>
         <div class="panel">
-          <h3>📈 Recent Activity</h3>
+          <h3><i class="fa-solid fa-clock-rotate-left" style="margin-right:6px"></i> Recent Activity</h3>
           <div id="recent-list" style="color:var(--text3);font-size:0.9rem">Loading...</div>
         </div>
       </section>
@@ -488,24 +537,24 @@ tr:hover td{background:rgba(109,40,217,0.03)}
             <h1>Manage Papers</h1>
             <p>Regular, Mid Term &amp; Supplementary · view, edit or delete by role</p>
           </div>
-          <button class="btn-add" onclick="openPaperModal()">+ Add New Paper</button>
+          <button class="btn-add" onclick="openPaperModal()"><i class="fa-solid fa-plus"></i> Add New Paper</button>
         </div>
         <div class="type-tabs" id="type-tabs" role="tablist">
           <button type="button" class="type-tab active" data-type="regular" onclick="setPaperType('regular')" role="tab" aria-selected="true">
-            📄 Regular <span class="tab-count" id="count-regular">0</span>
+            <i class="fa-solid fa-file-lines"></i> Regular <span class="tab-count" id="count-regular">0</span>
           </button>
           <button type="button" class="type-tab" data-type="midterm" onclick="setPaperType('midterm')" role="tab" aria-selected="false">
-            📝 Mid Term <span class="tab-count" id="count-midterm">0</span>
+            <i class="fa-solid fa-pen-to-square"></i> Mid Term <span class="tab-count" id="count-midterm">0</span>
           </button>
           <button type="button" class="type-tab" data-type="supplementary" onclick="setPaperType('supplementary')" role="tab" aria-selected="false">
-            📑 Supplementary <span class="tab-count" id="count-supplementary">0</span>
+            <i class="fa-solid fa-copy"></i> Supplementary <span class="tab-count" id="count-supplementary">0</span>
           </button>
         </div>
         <p class="type-hint" id="type-hint">Showing regular end-semester papers. Switch tabs to manage Mid Term or Supplementary material.</p>
         <div class="search-row">
           <input type="text" class="search-input" id="paper-search" placeholder="Search by title, year, branch..." oninput="filterPapers()">
-          <button class="btn-refresh" onclick="loadPapers()">↻ Refresh</button>
-          <button class="btn-export" onclick="exportPapers()">⬇ Export CSV</button>
+          <button class="btn-refresh" onclick="loadPapers()"><i class="fa-solid fa-arrows-rotate"></i> Refresh</button>
+          <button class="btn-export" onclick="exportPapers()"><i class="fa-solid fa-file-csv"></i> Export CSV</button>
         </div>
         <div class="panel">
           <div class="table-wrap">
@@ -517,6 +566,47 @@ tr:hover td{background:rgba(109,40,217,0.03)}
         </div>
       </section>
 
+      <section id="page-backup" class="page hidden">
+        <div class="page-header">
+          <div>
+            <h1><i class="fa-solid fa-database" style="margin-right:8px;opacity:.8"></i>Backup &amp; Import</h1>
+            <p>Export full data as JSON for backup · Import to restore papers when needed</p>
+          </div>
+        </div>
+        <div class="panel backup-panel">
+          <h3><i class="fa-solid fa-download" style="margin-right:8px"></i> Export Full Backup (JSON)</h3>
+          <p style="font-size:0.88rem;color:var(--text2);margin-bottom:8px">Downloads a complete JSON snapshot of all papers currently loaded (title, type, year, semester, courses, PDF URL, university). Keep this file safe offline.</p>
+          <div class="backup-actions">
+            <button class="btn-add" onclick="exportFullBackup()"><i class="fa-solid fa-file-export"></i> Download Full Backup JSON</button>
+            <button class="btn-export" onclick="exportDashboard()"><i class="fa-solid fa-chart-simple"></i> Export Dashboard Stats</button>
+            <button class="btn-export" onclick="exportPapers()"><i class="fa-solid fa-file-csv"></i> Export Current Tab CSV</button>
+          </div>
+          <p class="backup-hint">Tip: Export regularly after adding new papers. The JSON is human-readable and can be re-imported later.</p>
+        </div>
+        <div class="panel backup-panel">
+          <h3><i class="fa-solid fa-upload" style="margin-right:8px"></i> Import Backup (JSON)</h3>
+          <p style="font-size:0.88rem;color:var(--text2);margin-bottom:8px">Select a previously exported JSON backup. Papers will be added via the API (duplicates may create extra entries — review carefully). Requires staff / principal / admin role.</p>
+          <div class="backup-actions">
+            <label class="btn-import" style="cursor:pointer">
+              <i class="fa-solid fa-file-import"></i> Choose JSON File
+              <input type="file" id="import-file" accept=".json,application/json" style="display:none" onchange="handleImportFile(event)">
+            </label>
+            <button class="btn-add" id="btn-run-import" onclick="runImport()" disabled style="opacity:0.55"><i class="fa-solid fa-cloud-arrow-up"></i> Import Selected File</button>
+          </div>
+          <div id="import-preview" style="margin-top:14px;font-size:0.84rem;color:var(--text2);display:none"></div>
+          <p class="backup-hint">Only import files you exported from this portal. Large imports may take time — do not close the tab while running.</p>
+        </div>
+        <div class="panel">
+          <h3><i class="fa-solid fa-circle-info" style="margin-right:8px"></i> How backup works</h3>
+          <ul style="font-size:0.88rem;color:var(--text2);line-height:1.7;padding-left:18px">
+            <li><strong>Export</strong> creates a local JSON file on your device — no server storage needed.</li>
+            <li><strong>Import</strong> reads that file and calls the existing <code>addPaper</code> API for each entry.</li>
+            <li>Existing papers are <em>not</em> automatically overwritten; import always adds new records.</li>
+            <li>Recommended: export before bulk changes or at the end of each exam season.</li>
+          </ul>
+        </div>
+      </section>
+
       <section id="page-notices" class="page hidden">
         <div class="page-header">
           <div>
@@ -525,7 +615,7 @@ tr:hover td{background:rgba(109,40,217,0.03)}
           </div>
         </div>
         <div class="panel">
-          <h3>➕ Publish New Notice</h3>
+          <h3><i class="fa-solid fa-plus" style="margin-right:6px"></i> Publish New Notice</h3>
           <form id="notice-form" onsubmit="return createNotice(event)">
             <div class="form-grid">
               <div class="form-group full"><label>Title *</label><input type="text" id="n-title" required placeholder="e.g. Exam timetable update"></div>
@@ -543,11 +633,11 @@ tr:hover td{background:rgba(109,40,217,0.03)}
                 </select>
               </div>
             </div>
-            <button type="submit" class="btn-primary" style="width:auto;padding:11px 24px;margin-top:10px">Publish Notice</button>
+            <button type="submit" class="btn-primary" style="width:auto;padding:11px 24px;margin-top:10px"><i class="fa-solid fa-paper-plane"></i> Publish Notice</button>
           </form>
         </div>
         <div class="panel">
-          <h3>Existing Notices</h3>
+          <h3><i class="fa-solid fa-list" style="margin-right:6px"></i> Existing Notices</h3>
           <div class="search-row">
             <button class="btn-refresh" onclick="loadNoticesAdmin()">↻ Refresh</button>
           </div>
@@ -589,11 +679,11 @@ tr:hover td{background:rgba(109,40,217,0.03)}
               </div>
               <div class="form-group"><label>Email</label><input type="email" id="u-email"></div>
             </div>
-            <button type="submit" class="btn-primary" style="width:auto;padding:11px 24px;margin-top:10px">Create User</button>
+            <button type="submit" class="btn-primary" style="width:auto;padding:11px 24px;margin-top:10px"><i class="fa-solid fa-user-plus"></i> Create User</button>
           </form>
         </div>
         <div class="panel">
-          <h3>Existing Users</h3>
+          <h3><i class="fa-solid fa-users" style="margin-right:6px"></i> Existing Users</h3>
           <div class="table-wrap">
             <table>
               <thead><tr><th>User ID</th><th>Name</th><th>Role</th><th>College</th><th>Status</th><th>Action</th></tr></thead>
@@ -719,8 +809,8 @@ tr:hover td{background:rgba(109,40,217,0.03)}
         <div class="pdf-preview-box empty" id="pdf-preview">PDF preview will appear here once you paste a link</div>
       </div>
       <div class="modal-actions">
-        <button type="button" class="btn-cancel" onclick="closePaperModal()">Cancel</button>
-        <button type="submit" class="btn-save" id="submit-btn">💾 Save &amp; Publish</button>
+        <button type="button" class="btn-cancel" onclick="closePaperModal()"><i class="fa-solid fa-xmark"></i> Cancel</button>
+        <button type="submit" class="btn-save" id="submit-btn"><i class="fa-solid fa-floppy-disk"></i> Save &amp; Publish</button>
       </div>
     </form>
   </div>
@@ -729,7 +819,7 @@ tr:hover td{background:rgba(109,40,217,0.03)}
 <div class="toast" id="toast"></div>
 
 <script>
-const API_URL = 'https://script.google.com/macros/s/AKfycbyLgKEOyuXXF8ARqyLBTsRqWGobKtzibTk3WY1oJ2zh-DYDRmyS85ZZB8-ojxQT8_5tFA/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbxmJuSL361aw0qDykhfktZO9mhP3yTn2yNHjl7-RVdMBFw5LWQOxkOss4c9Du9ekAzQXQ/exec';
 /* Set official college logo URL here (PNG/SVG). Leave empty for KKW badge fallback. */
 const LOGO_URL = 'https://agri.kkwagh.edu.in/assets/front_end/images/logo.png';
 
@@ -758,6 +848,31 @@ let allPapers = [];
 let filteredPapers = [];
 let chartInstances = {};
 let currentPaperType = 'regular';  // active tab on Manage Papers
+let captchaAnswer = '';           // unique captcha expected value
+let pendingImportData = null;     // parsed JSON ready for import
+
+/* ── Unique Captcha (regenerated every time) ── */
+function generateCaptcha() {
+  // Mix of letters + digits, always unique via timestamp + random
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = '';
+  for (let i = 0; i < 5; i++) {
+    code += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  // Extra uniqueness: inject a digit from current ms
+  const ms = String(Date.now()).slice(-2);
+  code = code.slice(0, 3) + ms[0] + code.slice(3);
+  captchaAnswer = code;
+  const el = document.getElementById('captcha-display');
+  if (el) {
+    el.textContent = code;
+    // slight visual variation
+    el.style.transform = 'rotate(' + (Math.random() * 6 - 3).toFixed(1) + 'deg)';
+    el.style.letterSpacing = (2 + Math.random() * 3).toFixed(1) + 'px';
+  }
+  const input = document.getElementById('login-captcha');
+  if (input) input.value = '';
+}
 
 /* Safe session storage — works even when page is sandboxed (no allow-same-origin) */
 const _memSession = {};
@@ -910,8 +1025,16 @@ async function handleLogin(e) {
   const btn = document.getElementById('login-btn');
   const errBox = document.getElementById('login-error');
   errBox.style.display = 'none';
+  // Validate unique captcha first
+  const entered = (document.getElementById('login-captcha')?.value || '').trim();
+  if (!captchaAnswer || entered !== captchaAnswer) {
+    errBox.textContent = 'Captcha incorrect. A new code has been generated — please try again.';
+    errBox.style.display = 'block';
+    generateCaptcha();
+    return false;
+  }
   btn.disabled = true;
-  btn.textContent = 'Signing in...';
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" style="margin-right:8px"></i> Signing in...';
   try {
     const userid = document.getElementById('login-userid').value.trim();
     const password = document.getElementById('login-password').value;
@@ -922,9 +1045,10 @@ async function handleLogin(e) {
   } catch (err) {
     errBox.textContent = err.message || 'Login failed';
     errBox.style.display = 'block';
+    generateCaptcha(); // new unique captcha after failed attempt
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Sign In';
+    btn.innerHTML = '<i class="fa-solid fa-right-to-bracket" style="margin-right:8px"></i> Sign In';
   }
   return false;
 }
@@ -942,6 +1066,7 @@ function logout() {
   document.getElementById('app').style.display = 'none';
   document.getElementById('login-screen').style.display = 'flex';
   document.getElementById('login-form').reset();
+  generateCaptcha(); // always unique captcha on return to login
   loadPublicNotices(); // refresh announcements on login screen
 }
 function enterApp() {
@@ -989,6 +1114,10 @@ function showPage(page) {
     // Ensure tab UI matches currentPaperType before loading
     setPaperType(currentPaperType || 'regular');
     loadPapers();
+  }
+  if (page === 'backup' && !allPapers.length) {
+    // Ensure we have data available for export
+    loadPapers().catch(() => {});
   }
   if (page === 'users') loadUsers();
   if (page === 'notices') loadNoticesAdmin();
@@ -1256,6 +1385,148 @@ function downloadBlob(content, filename, mime) {
   document.body.appendChild(a); a.click();
   a.remove(); URL.revokeObjectURL(url);
 }
+
+/* ── Full JSON Backup & Import ── */
+function exportFullBackup() {
+  if (!allPapers.length) {
+    showToast('No papers loaded. Open Dashboard or Manage Papers first.', 'error');
+    return;
+  }
+  const stamp = new Date().toISOString().slice(0, 10);
+  const payload = {
+    meta: {
+      app: 'KKW Staff Portal',
+      version: '1.0',
+      exported_at: new Date().toISOString(),
+      exported_by: currentUser?.full_name || currentUser?.user_id || 'unknown',
+      role: currentUser?.role || '',
+      total_papers: allPapers.length
+    },
+    papers: allPapers.map(p => ({
+      title: p.title || '',
+      type: paperTypeOf(p),
+      year: p.year || '',
+      semester: p.semester || '',
+      course: Array.isArray(p.course) ? p.course : [],
+      university: p.university || 'MPKV Rahuri',
+      pdf_url: p.pdf_url || '',
+      id: p.id || null
+    }))
+  };
+  downloadBlob(JSON.stringify(payload, null, 2), 'kkw-papers-backup-' + stamp + '.json', 'application/json');
+  showToast('Full backup JSON downloaded (' + allPapers.length + ' papers)');
+}
+
+function handleImportFile(ev) {
+  const file = ev.target.files && ev.target.files[0];
+  const preview = document.getElementById('import-preview');
+  const btn = document.getElementById('btn-run-import');
+  pendingImportData = null;
+  if (btn) { btn.disabled = true; btn.style.opacity = '0.55'; }
+  if (!file) {
+    if (preview) preview.style.display = 'none';
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const json = JSON.parse(e.target.result);
+      let papers = [];
+      if (Array.isArray(json)) {
+        papers = json;
+      } else if (json && Array.isArray(json.papers)) {
+        papers = json.papers;
+      } else {
+        throw new Error('JSON must contain a "papers" array or be an array of papers');
+      }
+      if (!papers.length) throw new Error('No papers found in the file');
+      pendingImportData = papers;
+      if (preview) {
+        preview.style.display = 'block';
+        preview.innerHTML = '<strong style="color:var(--success)"><i class="fa-solid fa-circle-check"></i> File ready</strong> · ' +
+          papers.length + ' paper(s) detected' +
+          (json.meta ? ' · exported ' + escapeHTML(json.meta.exported_at || '') + ' by ' + escapeHTML(json.meta.exported_by || '') : '') +
+          '<br><span style="color:var(--text3)">Click “Import Selected File” to add them via the API.</span>';
+      }
+      if (btn) { btn.disabled = false; btn.style.opacity = '1'; }
+    } catch (err) {
+      pendingImportData = null;
+      if (preview) {
+        preview.style.display = 'block';
+        preview.innerHTML = '<strong style="color:var(--danger)"><i class="fa-solid fa-circle-xmark"></i> Invalid file</strong> · ' + escapeHTML(err.message);
+      }
+      showToast('Invalid backup file: ' + err.message, 'error');
+    }
+  };
+  reader.onerror = function() {
+    showToast('Could not read the file', 'error');
+  };
+  reader.readAsText(file);
+}
+
+async function runImport() {
+  if (!pendingImportData || !pendingImportData.length) {
+    showToast('No valid import data selected', 'error');
+    return;
+  }
+  if (!['admin', 'principal', 'staff'].includes(String(currentUser?.role || '').toLowerCase())) {
+    showToast('Only staff / principal / admin can import papers', 'error');
+    return;
+  }
+  if (!confirm('Import ' + pendingImportData.length + ' paper(s)?\n\nThis will ADD new records (existing ones are not overwritten). Continue?')) return;
+
+  const btn = document.getElementById('btn-run-import');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Importing...';
+  }
+  let ok = 0, fail = 0;
+  const errors = [];
+  for (let i = 0; i < pendingImportData.length; i++) {
+    const p = pendingImportData[i];
+    try {
+      const paperType = normalizeType(p.type || p.category || 'regular');
+      const courses = Array.isArray(p.course) ? p.course : (p.courses || []);
+      if (!p.title || !courses.length) {
+        fail++;
+        errors.push((p.title || 'Untitled') + ': missing title or branch');
+        continue;
+      }
+      await api('addPaper', {
+        title: String(p.title).trim(),
+        year: String(p.year || '').trim(),
+        semester: String(p.semester || ''),
+        course: courses,
+        pdf_url: String(p.pdf_url || '').trim(),
+        university: p.university || 'MPKV Rahuri',
+        type: paperType,
+        category: paperType
+      });
+      ok++;
+    } catch (err) {
+      fail++;
+      errors.push((p.title || 'Untitled') + ': ' + (err.message || 'failed'));
+    }
+  }
+  if (btn) {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Import Selected File';
+  }
+  pendingImportData = null;
+  const fileInput = document.getElementById('import-file');
+  if (fileInput) fileInput.value = '';
+  const preview = document.getElementById('import-preview');
+  if (preview) {
+    preview.style.display = 'block';
+    preview.innerHTML = '<strong>Import finished</strong> · ' + ok + ' added' + (fail ? ', ' + fail + ' failed' : '') +
+      (errors.length ? '<br><span style="color:var(--danger);font-size:0.8rem">' + errors.slice(0, 5).map(escapeHTML).join('<br>') + (errors.length > 5 ? '<br>…' : '') + '</span>' : '');
+  }
+  showToast('Import done: ' + ok + ' added' + (fail ? ', ' + fail + ' failed' : ''), fail ? 'error' : 'success');
+  // Refresh data
+  try { await loadPapers(); } catch (e) {}
+  try { await loadDashboard(); } catch (e) {}
+}
+
 function exportDashboard() {
   if (!allPapers.length) { showToast('No data to export yet — open Dashboard again', 'error'); return; }
   const roleScope = currentUser.role === 'admin' ? 'all-colleges' : (currentUser.college_code || 'college');
@@ -1399,7 +1670,7 @@ async function submitPaper(e) {
   e.preventDefault();
   const btn = document.getElementById('submit-btn');
   btn.disabled = true;
-  btn.textContent = 'Saving...';
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving...';
   try {
     const selectedCourses = getSelectedCourses();
     if (!selectedCourses.length) throw new Error('Please select at least one branch');
@@ -1435,7 +1706,7 @@ async function submitPaper(e) {
     showToast(err.message, 'error');
   } finally {
     btn.disabled = false;
-    btn.textContent = '💾 Save & Publish';
+    btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Save &amp; Publish';
   }
   return false;
 }
@@ -1592,6 +1863,7 @@ async function deleteNotice(id) {
 (function init() {
   initBranchChips();
   applyLogo();
+  generateCaptcha(); // unique captcha on every page load
   const yearEl = document.getElementById('year-now');
   if (yearEl) yearEl.textContent = new Date().getFullYear();
   document.addEventListener('keydown', (e) => {
