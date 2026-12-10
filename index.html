@@ -477,11 +477,14 @@ tr:hover td{background:rgba(109,40,217,0.03)}
   <div class="app-body">
     <aside class="sidebar" id="sidebar">
       <div class="side-item active" data-page="dashboard" onclick="showPage('dashboard')"><span class="icon"><i class="fa-solid fa-chart-line"></i></span> Dashboard</div>
+      <div class="side-item" data-page="workflow" id="nav-workflow" onclick="showPage('workflow')"><span class="icon"><i class="fa-solid fa-list-check"></i></span> My Tasks <span class="tab-count" id="workflow-badge" style="display:none;margin-left:auto">0</span></div>
+      <div class="side-item" data-page="submit" id="nav-submit" onclick="showPage('submit')"><span class="icon"><i class="fa-solid fa-cloud-arrow-up"></i></span> Submit Paper</div>
       <div class="side-item" data-page="papers" onclick="showPage('papers')"><span class="icon"><i class="fa-solid fa-file-lines"></i></span> Manage Papers</div>
-      <div class="side-item" data-page="backup" onclick="showPage('backup')"><span class="icon"><i class="fa-solid fa-database"></i></span> Backup &amp; Import</div>
+      <div class="side-item hidden" data-page="backup" id="nav-backup" onclick="showPage('backup')"><span class="icon"><i class="fa-solid fa-database"></i></span> Backup &amp; Import</div>
       <div class="side-item hidden" data-page="notices" id="nav-notices" onclick="showPage('notices')"><span class="icon"><i class="fa-solid fa-bullhorn"></i></span> Notices</div>
       <div class="side-item hidden" data-page="users" id="nav-users" onclick="showPage('users')"><span class="icon"><i class="fa-solid fa-users"></i></span> User Management</div>
     </aside>
+
 
     <main class="content-area">
       <section id="page-dashboard" class="page">
@@ -492,9 +495,10 @@ tr:hover td{background:rgba(109,40,217,0.03)}
             <div class="welcome-line" id="dash-welcome"></div>
           </div>
           <div style="display:flex;gap:10px;flex-wrap:wrap">
-            <button class="btn-export" onclick="exportDashboard()" title="Export stats & paper list"><i class="fa-solid fa-file-export"></i> Export Data</button>
-            <button class="btn-add" onclick="openPaperModal()"><i class="fa-solid fa-plus"></i> Add New Paper</button>
+            <button class="btn-export" id="btn-dash-export" onclick="exportDashboard()" title="Export stats & paper list"><i class="fa-solid fa-file-export"></i> Export Data</button>
+            <button class="btn-add" id="btn-dash-add" onclick="openPaperModal()"><i class="fa-solid fa-plus"></i> Add New Paper</button>
           </div>
+
         </div>
         <div class="stats-grid" id="stats-grid"></div>
         <div class="type-breakdown" id="type-breakdown">
@@ -572,13 +576,102 @@ tr:hover td{background:rgba(109,40,217,0.03)}
         </div>
       </section>
 
+      <!-- ═══════ WORKFLOW / MY TASKS ═══════ -->
+      <section id="page-workflow" class="page hidden">
+        <div class="page-header">
+          <div>
+            <h1><i class="fa-solid fa-list-check" style="margin-right:8px;opacity:.8"></i>My Tasks</h1>
+            <p id="workflow-subtitle">Pending paper requests for your desk</p>
+          </div>
+          <button class="btn-refresh" onclick="loadWorkflow()"><i class="fa-solid fa-arrows-rotate"></i> Refresh</button>
+        </div>
+        <div class="type-tabs" id="workflow-stage-tabs" role="tablist">
+          <button type="button" class="type-tab active" data-stage="all" onclick="setWorkflowFilter('all')">All <span class="tab-count" id="wf-count-all">0</span></button>
+          <button type="button" class="type-tab" data-stage="soft_copy" onclick="setWorkflowFilter('soft_copy')">Soft Copy <span class="tab-count" id="wf-count-soft_copy">0</span></button>
+          <button type="button" class="type-tab" data-stage="resource" onclick="setWorkflowFilter('resource')">Resource <span class="tab-count" id="wf-count-resource">0</span></button>
+          <button type="button" class="type-tab" data-stage="data_entry" onclick="setWorkflowFilter('data_entry')">Data Entry <span class="tab-count" id="wf-count-data_entry">0</span></button>
+          <button type="button" class="type-tab" data-stage="verification" onclick="setWorkflowFilter('verification')">Verification <span class="tab-count" id="wf-count-verification">0</span></button>
+        </div>
+        <p class="type-hint" id="workflow-hint">Items assigned to your volunteer type appear here. Process them in order: Soft Copy → Resource → Data Entry → Verification.</p>
+        <div class="panel">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID / Title</th>
+                  <th>Stage</th>
+                  <th>PDF</th>
+                  <th>Submitted</th>
+                  <th>Last remark</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="workflow-tbody">
+                <tr><td colspan="6" style="text-align:center;padding:30px;color:var(--text3)">Loading tasks…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══════ SUBMIT PAPER (single + batch) ═══════ -->
+      <section id="page-submit" class="page hidden">
+        <div class="page-header">
+          <div>
+            <h1><i class="fa-solid fa-cloud-arrow-up" style="margin-right:8px;opacity:.8"></i>Soft Copy · Submit PDFs</h1>
+            <p id="submit-page-sub">Upload soft copies to Google Drive, then paste each share link below. Use <strong>+</strong> to add more links. Resource Management will name the papers next.</p>
+          </div>
+        </div>
+
+        <div class="panel" id="panel-submit-single">
+          <h3><i class="fa-solid fa-file-pdf" style="margin-right:8px"></i> PDF link(s) for Resource Management</h3>
+          <p style="font-size:0.86rem;color:var(--text2);margin-bottom:14px">
+            Each row = one paper PDF. Preview appears under the link. Do <strong>not</strong> enter course titles here — that is Resource Management’s job.
+          </p>
+
+          <div class="form-group" style="max-width:280px;margin-bottom:16px">
+            <label>University (applied to all rows)</label>
+            <select id="s-university">
+              <option value="MPKV Rahuri">MPKV Rahuri</option>
+              <option value="MPKV">MPKV</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+
+          <div id="pdf-url-rows">
+            <!-- rows injected by JS -->
+          </div>
+
+          <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:8px">
+            <button type="button" class="btn-export" id="btn-add-pdf-row" onclick="addPdfUrlRow()" title="Add another PDF link">
+              <i class="fa-solid fa-plus"></i> Add another PDF
+            </button>
+            <button type="button" class="btn-add" id="btn-submit-all-pdfs" onclick="submitAllPdfRows()">
+              <i class="fa-solid fa-paper-plane"></i> Submit all to Resource Management
+            </button>
+          </div>
+          <div id="submit-all-result" style="margin-top:14px;font-size:0.84rem;display:none"></div>
+        </div>
+
+        <div class="panel hidden" id="panel-submit-denied">
+          <p style="color:var(--text2);font-size:0.9rem;margin:0">
+            <i class="fa-solid fa-circle-info" style="margin-right:6px;color:var(--p)"></i>
+            PDF link submission is only for <strong>Soft Copy</strong> volunteers.
+            Use <strong>My Tasks</strong> for your desk (Resource = title · Data Entry = year/sem/branch · Verification = approve).
+          </p>
+        </div>
+      </section>
+
+
+
       <section id="page-backup" class="page hidden">
         <div class="page-header">
           <div>
             <h1><i class="fa-solid fa-database" style="margin-right:8px;opacity:.8"></i>Backup &amp; Import</h1>
-            <p>Export full data as JSON for backup · Import to restore papers when needed</p>
+            <p>Export full data as JSON for backup · Import to restore papers when needed · Senior Volunteer &amp; Admin only</p>
           </div>
         </div>
+
         <div class="panel backup-panel">
           <h3><i class="fa-solid fa-download" style="margin-right:8px"></i> Export Full Backup (JSON)</h3>
           <p style="font-size:0.88rem;color:var(--text2);margin-bottom:8px">Downloads a complete JSON snapshot of all papers currently loaded (title, type, year, semester, courses, PDF URL, university). Keep this file safe offline.</p>
@@ -666,10 +759,21 @@ tr:hover td{background:rgba(109,40,217,0.03)}
               <div class="form-group"><label>Password *</label><input type="text" id="u-password" required placeholder="Temporary password"></div>
               <div class="form-group"><label>Full Name *</label><input type="text" id="u-name" required></div>
               <div class="form-group"><label>Role *</label>
-                <select id="u-role" required>
+                <select id="u-role" required onchange="toggleVolunteerTypeField()">
                   <option value="principal">Principal</option>
                   <option value="staff">Staff</option>
                   <option value="volunteer">Volunteer</option>
+                </select>
+              </div>
+              <div class="form-group" id="u-vtype-wrap" style="display:none">
+                <label>Volunteer Type *</label>
+                <select id="u-volunteer-type">
+                  <option value="pyq_collection">PYQ Collection</option>
+                  <option value="soft_copy">Soft Copy</option>
+                  <option value="resource_management">Resource Management</option>
+                  <option value="data_entry">Data Entry</option>
+                  <option value="verification">Verification</option>
+                  <option value="senior">Senior Volunteer (backup + all desks)</option>
                 </select>
               </div>
               <div class="form-group"><label>College / Branch</label>
@@ -692,12 +796,13 @@ tr:hover td{background:rgba(109,40,217,0.03)}
           <h3><i class="fa-solid fa-users" style="margin-right:6px"></i> Existing Users</h3>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>User ID</th><th>Name</th><th>Role</th><th>College</th><th>Status</th><th>Action</th></tr></thead>
+              <thead><tr><th>User ID</th><th>Name</th><th>Role / Type</th><th>College</th><th>Status</th><th>Action</th></tr></thead>
               <tbody id="users-tbody"><tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text3)">Loading...</td></tr></tbody>
             </table>
           </div>
         </div>
       </section>
+
     </main>
   </div>
 
@@ -822,12 +927,26 @@ tr:hover td{background:rgba(109,40,217,0.03)}
   </div>
 </div>
 
+<!-- Workflow process modal (Resource / Data Entry / Verification) -->
+<div class="modal-overlay" id="workflow-modal" onclick="if(event.target===this) closeWorkflowModal()">
+  <div class="modal" role="dialog" aria-modal="true" style="max-width:620px">
+    <div class="modal-header">
+      <h2 id="wf-modal-title">Process Request</h2>
+      <button class="modal-close" onclick="closeWorkflowModal()" aria-label="Close">×</button>
+    </div>
+    <div id="wf-modal-body">
+      <!-- filled dynamically -->
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
-const API_URL = 'https://script.google.com/macros/s/AKfycbxmJuSL361aw0qDykhfktZO9mhP3yTn2yNHjl7-RVdMBFw5LWQOxkOss4c9Du9ekAzQXQ/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbzIJTy2ysvqStRfVQs30Cb_f4XzguVW3f1xrJnd6RbRRwi1ETnmpfBrA3XcrvVdEsoqwg/exec';
 /* Set official college logo URL here (PNG/SVG). Leave empty for KKW badge fallback. */
 const LOGO_URL = 'https://agri.kkwagh.edu.in/assets/front_end/images/logo.png';
+
 
 const COURSE_LABELS = {
   bsc_hons_agri: 'B.Sc (Hons) Agriculture',
@@ -849,6 +968,33 @@ const TYPE_HINTS = {
 };
 const CHART_COLORS = ['#6d28d9','#0ea5e9','#059669','#d97706','#dc2626','#8b5cf6','#ec4899','#14b8a6'];
 
+/* ── Volunteer types & workflow stages ── */
+const VOLUNTEER_TYPES = {
+  pyq_collection: 'PYQ Collection',
+  soft_copy: 'Soft Copy',
+  resource_management: 'Resource Management',
+  data_entry: 'Data Entry',
+  verification: 'Verification',
+  senior: 'Senior Volunteer'
+};
+const STAGE_LABELS = {
+  soft_copy: 'Soft Copy',
+  resource: 'Resource Management',
+  data_entry: 'Data Entry',
+  verification: 'Verification',
+  approved: 'Approved',
+  rejected: 'Rejected'
+};
+const STAGE_ORDER = ['soft_copy', 'resource', 'data_entry', 'verification', 'approved'];
+// Which volunteer_type owns which stage (for task queues)
+const STAGE_OWNERS = {
+  soft_copy: ['soft_copy', 'senior'],           // fix PDF after revert
+  resource: ['resource_management', 'senior'],  // set paper/course title
+  data_entry: ['data_entry', 'senior'],         // year, type, sem, branch
+  verification: ['verification', 'senior']      // approve / revert
+};
+
+
 let currentUser = null;
 let allPapers = [];
 let filteredPapers = [];
@@ -856,6 +1002,9 @@ let chartInstances = {};
 let currentPaperType = 'regular';  // active tab on Manage Papers
 let captchaAnswer = '';           // unique captcha expected value
 let pendingImportData = null;     // parsed JSON ready for import
+let workflowItems = [];           // pending paper requests from API
+let currentWorkflowFilter = 'all'; // filter on My Tasks page
+
 
 /* ── Unique Captcha (regenerated every time) ── */
 function generateCaptcha() {
@@ -1045,9 +1194,18 @@ async function handleLogin(e) {
     const userid = document.getElementById('login-userid').value.trim();
     const password = document.getElementById('login-password').value;
     const data = await api('login', { user_id: userid, password });
-    currentUser = { token: data.token, user_id: data.user_id, role: data.role, college_code: data.college_code, full_name: data.full_name };
+    currentUser = {
+      token: data.token,
+      user_id: data.user_id,
+      role: data.role,
+      college_code: data.college_code,
+      full_name: data.full_name,
+      volunteer_type: data.volunteer_type || data.vtype || '',
+      vtype: data.volunteer_type || data.vtype || ''
+    };
     safeSession.set('kkw_session', JSON.stringify(currentUser));
     enterApp();
+
   } catch (err) {
     errBox.textContent = err.message || 'Login failed';
     errBox.style.display = 'block';
@@ -1064,29 +1222,84 @@ function logout() {
   safeSession.remove('kkw_session');
   destroyCharts();
   closeSidebar();
-  // Always hide admin-only nav on logout so next user doesn't see it
-  const navUsers = document.getElementById('nav-users');
-  if (navUsers) navUsers.classList.add('hidden');
-  const navNotices = document.getElementById('nav-notices');
-  if (navNotices) navNotices.classList.add('hidden');
+  // Always hide restricted nav on logout
+  ['nav-users','nav-notices','nav-backup'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.add('hidden');
+  });
   document.getElementById('app').style.display = 'none';
   document.getElementById('login-screen').style.display = 'flex';
   document.getElementById('login-form').reset();
-  generateCaptcha(); // always unique captcha on return to login
-  loadPublicNotices(); // refresh announcements on login screen
+  generateCaptcha();
+  loadPublicNotices();
 }
+function userVolunteerType() {
+  return String(currentUser?.volunteer_type || currentUser?.vtype || '').toLowerCase().trim();
+}
+function isSeniorOrAbove() {
+  const role = String(currentUser?.role || '').toLowerCase();
+  const vt = userVolunteerType();
+  return role === 'admin' || role === 'principal' || role === 'staff' || vt === 'senior';
+}
+function canAccessBackup() {
+  const role = String(currentUser?.role || '').toLowerCase();
+  const vt = userVolunteerType();
+  return role === 'admin' || role === 'principal' || vt === 'senior';
+}
+/** Soft Copy desk may submit PDF links (single + batch). Senior/admin can too for support. */
+function canSubmitSoftCopy() {
+  const role = String(currentUser?.role || '').toLowerCase();
+  const vt = userVolunteerType();
+  if (role === 'admin') return true;
+  if (vt === 'soft_copy' || vt === 'senior') return true;
+  // PYQ Collection hands physical copies to Soft Copy — they do not paste Drive links
+  return false;
+}
+function canProcessStage(stage) {
+  const role = String(currentUser?.role || '').toLowerCase();
+  if (role === 'admin' || role === 'principal' || role === 'staff') return true;
+  const vt = userVolunteerType();
+  if (vt === 'senior') return true;
+  const owners = STAGE_OWNERS[stage] || [];
+  return owners.includes(vt);
+}
+function applySubmitPageVisibility() {
+  const allowed = canSubmitSoftCopy();
+  const nav = document.getElementById('nav-submit');
+  const single = document.getElementById('panel-submit-single');
+  const denied = document.getElementById('panel-submit-denied');
+  if (nav) {
+    if (allowed) nav.classList.remove('hidden');
+    else nav.classList.add('hidden');
+  }
+  if (single) single.classList.toggle('hidden', !allowed);
+  if (denied) denied.classList.toggle('hidden', allowed);
+  if (allowed) {
+    const box = document.getElementById('pdf-url-rows');
+    if (box && !box.children.length) addPdfUrlRow();
+  }
+}
+
+
 function enterApp() {
   document.getElementById('login-screen').style.display = 'none';
   document.getElementById('app').style.display = 'flex';
   const name = currentUser.full_name || currentUser.user_id;
   const role = String(currentUser.role || '').toLowerCase().trim();
-  currentUser.role = role; // normalize
+  currentUser.role = role;
+  // Normalize volunteer_type from backend fields
+  if (!currentUser.volunteer_type && currentUser.vtype) currentUser.volunteer_type = currentUser.vtype;
+  const vt = userVolunteerType();
+  const roleLabel = role === 'volunteer' && vt
+    ? (VOLUNTEER_TYPES[vt] || vt)
+    : role;
   document.getElementById('display-welcome').textContent = 'Welcome, ' + name;
-  document.getElementById('display-role').textContent = role;
+  document.getElementById('display-role').textContent = roleLabel;
   document.getElementById('dash-welcome').textContent = 'Hello ' + name + " — here's your PYQs & Materials overview for K.K. Wagh Agri & Allied Colleges.";
-  // Admin-only nav items — always set explicitly
+  // Nav visibility
   const navUsers = document.getElementById('nav-users');
   const navNotices = document.getElementById('nav-notices');
+  const navBackup = document.getElementById('nav-backup');
   if (role === 'admin') {
     if (navUsers) navUsers.classList.remove('hidden');
     if (navNotices) navNotices.classList.remove('hidden');
@@ -1094,9 +1307,35 @@ function enterApp() {
     if (navUsers) navUsers.classList.add('hidden');
     if (navNotices) navNotices.classList.add('hidden');
   }
+  if (canAccessBackup()) {
+    if (navBackup) navBackup.classList.remove('hidden');
+  } else {
+    if (navBackup) navBackup.classList.add('hidden');
+  }
+  // Export / quick-add: staff+ and senior volunteer only
+  const dashExport = document.getElementById('btn-dash-export');
+  const dashAdd = document.getElementById('btn-dash-add');
+  if (canAccessBackup() || role === 'staff') {
+    if (dashExport) dashExport.style.display = '';
+  } else {
+    if (dashExport) dashExport.style.display = 'none';
+  }
+  // Direct publish (bypass workflow) for admin / principal / staff only
+  if (['admin', 'principal', 'staff'].includes(role)) {
+    if (dashAdd) dashAdd.style.display = '';
+  } else {
+    if (dashAdd) dashAdd.style.display = 'none';
+  }
+  applySubmitPageVisibility();
   showPage('dashboard');
   loadDashboard();
+  // Preload workflow badge
+  if (role === 'volunteer' || role === 'admin' || role === 'staff' || role === 'principal') {
+    loadWorkflow().catch(() => {});
+  }
 }
+
+
 function toggleSidebar() {
   const sb = document.getElementById('sidebar');
   const bd = document.getElementById('sidebar-backdrop');
@@ -1110,25 +1349,44 @@ function closeSidebar() {
   document.body.style.overflow = '';
 }
 function showPage(page) {
+  // Guard: backup only for senior / admin / principal
+  if (page === 'backup' && !canAccessBackup()) {
+    showToast('Backup & Import is restricted to Senior Volunteer / Admin / Principal', 'error');
+    page = 'dashboard';
+  }
   document.querySelectorAll('.page').forEach(p => p.classList.add('hidden'));
-  document.getElementById('page-' + page).classList.remove('hidden');
+  const pageEl = document.getElementById('page-' + page);
+  if (!pageEl) { showPage('dashboard'); return; }
+  pageEl.classList.remove('hidden');
   document.querySelectorAll('.side-item').forEach(i => i.classList.remove('active'));
   const active = document.querySelector('.side-item[data-page="' + page + '"]');
   if (active) active.classList.add('active');
   closeSidebar();
   if (page === 'papers') {
-    // Ensure tab UI matches currentPaperType before loading
     setPaperType(currentPaperType || 'regular');
     loadPapers();
   }
   if (page === 'backup' && !allPapers.length) {
-    // Ensure we have data available for export
     loadPapers().catch(() => {});
   }
   if (page === 'users') loadUsers();
   if (page === 'notices') loadNoticesAdmin();
   if (page === 'dashboard' && allPapers.length) renderCharts(allPapers);
+  if (page === 'workflow') loadWorkflow();
+  if (page === 'submit') {
+    applySubmitPageVisibility();
+    if (!canSubmitSoftCopy()) {
+      showToast('PDF submission is only for Soft Copy volunteers', 'error');
+    }
+  }
 }
+
+function toggleVolunteerTypeField() {
+  const role = document.getElementById('u-role')?.value;
+  const wrap = document.getElementById('u-vtype-wrap');
+  if (wrap) wrap.style.display = (role === 'volunteer') ? 'block' : 'none';
+}
+
 function destroyCharts() {
   Object.values(chartInstances).forEach(c => { try { c.destroy(); } catch(e){} });
   chartInstances = {};
@@ -1394,10 +1652,15 @@ function downloadBlob(content, filename, mime) {
 
 /* ── Full JSON Backup & Import ── */
 function exportFullBackup() {
+  if (!canAccessBackup()) {
+    showToast('Backup is restricted to Senior Volunteer / Admin / Principal', 'error');
+    return;
+  }
   if (!allPapers.length) {
     showToast('No papers loaded. Open Dashboard or Manage Papers first.', 'error');
     return;
   }
+
   const stamp = new Date().toISOString().slice(0, 10);
   const payload = {
     meta: {
@@ -1471,14 +1734,15 @@ function handleImportFile(ev) {
 }
 
 async function runImport() {
+  if (!canAccessBackup()) {
+    showToast('Import is restricted to Senior Volunteer / Admin / Principal', 'error');
+    return;
+  }
   if (!pendingImportData || !pendingImportData.length) {
     showToast('No valid import data selected', 'error');
     return;
   }
-  if (!['admin', 'principal', 'staff'].includes(String(currentUser?.role || '').toLowerCase())) {
-    showToast('Only staff / principal / admin can import papers', 'error');
-    return;
-  }
+
   if (!confirm('Import ' + pendingImportData.length + ' paper(s)?\n\nThis will ADD new records (existing ones are not overwritten). Continue?')) return;
 
   const btn = document.getElementById('btn-run-import');
@@ -1534,7 +1798,12 @@ async function runImport() {
 }
 
 function exportDashboard() {
+  if (!canAccessBackup() && String(currentUser?.role || '').toLowerCase() !== 'staff') {
+    showToast('Export restricted for your role', 'error');
+    return;
+  }
   if (!allPapers.length) { showToast('No data to export yet — open Dashboard again', 'error'); return; }
+
   const roleScope = currentUser.role === 'admin' ? 'all-colleges' : (currentUser.college_code || 'college');
   const stamp = new Date().toISOString().slice(0,10);
   const byType = { regular: 0, midterm: 0, supplementary: 0 };
@@ -1722,15 +1991,20 @@ async function loadUsers() {
   try {
     const data = await api('listUsers');
     const users = data.users || [];
-    tbody.innerHTML = users.map(u =>
-      '<tr><td><strong>' + escapeHTML(u.user_id) + '</strong></td><td>' + escapeHTML(u.full_name) + '</td>' +
-      '<td><span class="badge badge-sem">' + escapeHTML(u.role) + '</span></td><td>' + escapeHTML(u.college_code || '—') + '</td>' +
-      '<td>' + (u.active ? '<span class="badge badge-ok">Active</span>' : '<span class="badge badge-soon">Disabled</span>') + '</td><td>' +
-      (u.user_id !== currentUser.user_id
-        ? '<button class="btn-sm btn-del" onclick="disableUser(\'' + escapeHTML(u.user_id) + '\')">' + (u.active ? 'Disable' : 'Enable') + '</button>'
-        : '<span style="color:var(--text3);font-size:0.8rem">You</span>') +
-      '</td></tr>'
-    ).join('');
+    tbody.innerHTML = users.map(u => {
+      const role = String(u.role || '').toLowerCase();
+      const vt = String(u.volunteer_type || u.vtype || '').toLowerCase();
+      const roleLabel = role === 'volunteer' && vt
+        ? (VOLUNTEER_TYPES[vt] || vt)
+        : role;
+      return '<tr><td><strong>' + escapeHTML(u.user_id) + '</strong></td><td>' + escapeHTML(u.full_name) + '</td>' +
+        '<td><span class="badge badge-sem">' + escapeHTML(roleLabel) + '</span></td><td>' + escapeHTML(u.college_code || '—') + '</td>' +
+        '<td>' + (u.active ? '<span class="badge badge-ok">Active</span>' : '<span class="badge badge-soon">Disabled</span>') + '</td><td>' +
+        (u.user_id !== currentUser.user_id
+          ? '<button class="btn-sm btn-del" onclick="disableUser(\'' + escapeHTML(u.user_id) + '\')">' + (u.active ? 'Disable' : 'Enable') + '</button>'
+          : '<span style="color:var(--text3);font-size:0.8rem">You</span>') +
+        '</td></tr>';
+    }).join('');
   } catch (err) {
     tbody.innerHTML = '<tr><td colspan="6" style="color:var(--danger)">' + escapeHTML(err.message) + '</td></tr>';
   }
@@ -1738,22 +2012,30 @@ async function loadUsers() {
 async function createUser(e) {
   e.preventDefault();
   try {
-    await api('createUser', {
+    const role = document.getElementById('u-role').value;
+    const payload = {
       user_id: document.getElementById('u-userid').value.trim(),
       password: document.getElementById('u-password').value,
       full_name: document.getElementById('u-name').value.trim(),
-      role: document.getElementById('u-role').value,
+      role: role,
       college_code: document.getElementById('u-college').value,
       email: document.getElementById('u-email').value.trim()
-    });
+    };
+    if (role === 'volunteer') {
+      payload.volunteer_type = document.getElementById('u-volunteer-type').value;
+      payload.vtype = payload.volunteer_type; // alias for backend flexibility
+    }
+    await api('createUser', payload);
     showToast('User created successfully');
     document.getElementById('user-form').reset();
+    toggleVolunteerTypeField();
     loadUsers();
   } catch (err) {
     showToast(err.message, 'error');
   }
   return false;
 }
+
 async function disableUser(userId) {
   if (!confirm('Toggle status for this user?')) return;
   try {
@@ -1866,6 +2148,517 @@ async function deleteNotice(id) {
   }
 }
 
+/* ═══════════════════════════════════════════════════════════
+   WORKFLOW ENGINE — Soft Copy → Resource → Data Entry → Verification
+   Backend actions expected (Apps Script):
+     getWorkflowItems   → { items: [ { id, title, pdf_url, stage, notes, university,
+                                       year, semester, course, type, remark, history[],
+                                       submitted_by, submitted_at, updated_at } ] }
+     submitWorkflow     → single or batch create at stage=soft_copy
+     advanceWorkflow    → { id, stage, title?, year?, semester?, course?, type?,
+                            university?, notes?, remark?, action: 'forward'|'revert',
+                            revert_to?: stage }
+   ═══════════════════════════════════════════════════════════ */
+
+function updateSubmitPdfPreview(inputId, boxId) {
+  const url = (document.getElementById(inputId)?.value || '').trim();
+  const box = document.getElementById(boxId);
+  if (!box) return;
+  if (!url) {
+    box.className = 'pdf-preview-box empty';
+    box.innerHTML = 'PDF preview appears after pasting a Drive link';
+    return;
+  }
+  const previewUrl = getDrivePreviewUrl(url);
+  if (previewUrl) {
+    box.className = 'pdf-preview-box';
+    box.innerHTML = '<iframe src="' + escapeHTML(previewUrl) + '" title="PDF Preview" allow="autoplay"></iframe><a class="preview-link" href="' + escapeHTML(url) + '" target="_blank" rel="noopener">Open ↗</a>';
+  } else {
+    box.className = 'pdf-preview-box empty';
+    box.innerHTML = 'Link saved · Preview not available for this URL type';
+  }
+}
+
+function setWorkflowFilter(stage) {
+  currentWorkflowFilter = stage || 'all';
+  document.querySelectorAll('#workflow-stage-tabs .type-tab').forEach(tab => {
+    const on = tab.dataset.stage === currentWorkflowFilter;
+    tab.classList.toggle('active', on);
+  });
+  renderWorkflowTable();
+}
+
+function updateWorkflowCounts(items) {
+  const counts = { all: 0, soft_copy: 0, resource: 0, data_entry: 0, verification: 0 };
+  (items || []).forEach(it => {
+    const s = it.stage || 'soft_copy';
+    if (counts[s] != null) counts[s]++;
+    if (s !== 'approved' && s !== 'rejected') counts.all++;
+  });
+  Object.keys(counts).forEach(k => {
+    const el = document.getElementById('wf-count-' + k);
+    if (el) el.textContent = counts[k];
+  });
+  const badge = document.getElementById('workflow-badge');
+  if (badge) {
+    // Badge shows only items this user can process
+    const mine = (items || []).filter(it => canProcessStage(it.stage) && it.stage !== 'approved' && it.stage !== 'rejected').length;
+    if (mine > 0) {
+      badge.style.display = 'inline-block';
+      badge.textContent = mine;
+    } else {
+      badge.style.display = 'none';
+    }
+  }
+}
+
+async function loadWorkflow() {
+  const tbody = document.getElementById('workflow-tbody');
+  if (tbody) tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:30px;color:var(--text3)">Loading tasks…</td></tr>';
+  try {
+    const data = await api('getWorkflowItems');
+    workflowItems = data.items || data.workflow || [];
+    // Normalize stage names
+    workflowItems = workflowItems.map(it => ({
+      ...it,
+      stage: String(it.stage || 'soft_copy').toLowerCase().replace(/\s+/g, '_')
+    }));
+    updateWorkflowCounts(workflowItems);
+    const vt = userVolunteerType();
+    const role = String(currentUser?.role || '');
+    const sub = document.getElementById('workflow-subtitle');
+    if (sub) {
+      if (role === 'volunteer' && vt) {
+        sub.textContent = 'Desk: ' + (VOLUNTEER_TYPES[vt] || vt) + ' · process items at your stage';
+      } else {
+        sub.textContent = 'All pending paper requests across the pipeline';
+      }
+    }
+    renderWorkflowTable();
+  } catch (err) {
+    if (tbody) tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--danger)">' + escapeHTML(err.message || 'Could not load workflow') + '</td></tr>';
+    // Graceful: empty state if backend not ready yet
+    if (String(err.message || '').toLowerCase().includes('unknown') || String(err.message || '').toLowerCase().includes('action')) {
+      workflowItems = [];
+      updateWorkflowCounts([]);
+      if (tbody) tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:30px;color:var(--text3)">Workflow API not connected yet. Backend actions: <code>getWorkflowItems</code>, <code>submitWorkflow</code>, <code>advanceWorkflow</code>.</td></tr>';
+    }
+  }
+}
+
+function renderWorkflowTable() {
+  const tbody = document.getElementById('workflow-tbody');
+  if (!tbody) return;
+  let list = workflowItems.filter(it => it.stage !== 'approved' && it.stage !== 'rejected');
+  if (currentWorkflowFilter !== 'all') {
+    list = list.filter(it => it.stage === currentWorkflowFilter);
+  }
+  // Volunteers (non-senior) primarily see their own stage, but can browse all
+  if (!list.length) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:30px;color:var(--text3)">No pending items in this view. Submit a paper or wait for the previous desk.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = list.map(it => {
+    const stage = it.stage || 'soft_copy';
+    const title = it.title || '(untitled — Resource desk will set title)';
+    const when = it.submitted_at ? new Date(it.submitted_at).toLocaleString() : (it.updated_at ? new Date(it.updated_at).toLocaleString() : '—');
+    const remark = it.remark || it.last_remark || '';
+    const canAct = canProcessStage(stage);
+    const stageBadge = '<span class="badge badge-type-' + (stage === 'verification' ? 'supplementary' : stage === 'data_entry' ? 'midterm' : 'regular') + '">' + escapeHTML(STAGE_LABELS[stage] || stage) + '</span>';
+    return '<tr>' +
+      '<td><strong>' + escapeHTML(title) + '</strong><div style="font-size:0.72rem;color:var(--text3);margin-top:2px">#' + escapeHTML(String(it.id || '').slice(0, 12)) + (it.submitted_by ? ' · ' + escapeHTML(it.submitted_by) : '') + '</div></td>' +
+      '<td>' + stageBadge + '</td>' +
+      '<td>' + (it.pdf_url ? '<a href="' + escapeHTML(it.pdf_url) + '" target="_blank" rel="noopener" class="badge badge-ok">Open PDF</a>' : '<span class="badge badge-soon">No PDF</span>') + '</td>' +
+      '<td style="font-size:0.8rem">' + escapeHTML(when) + '</td>' +
+      '<td style="font-size:0.8rem;max-width:180px;color:var(--text3)">' + (remark ? escapeHTML(remark) : '—') + '</td>' +
+      '<td style="white-space:nowrap">' +
+      (canAct ? '<button class="btn-sm btn-edit" onclick="openWorkflowAction(\'' + escapeHTML(String(it.id)) + '\')">Process</button> ' : '') +
+      '<button class="btn-sm btn-export" onclick="viewWorkflowItem(\'' + escapeHTML(String(it.id)) + '\')">View</button>' +
+      '</td></tr>';
+  }).join('');
+}
+
+function findWorkflowItem(id) {
+  return workflowItems.find(it => String(it.id) === String(id));
+}
+
+function viewWorkflowItem(id) {
+  const it = findWorkflowItem(id);
+  if (!it) return;
+  const hist = (it.history || []).map(h =>
+    '<div style="font-size:0.8rem;padding:6px 0;border-bottom:1px solid var(--border)">' +
+    '<strong>' + escapeHTML(h.by || h.user || '—') + '</strong> · ' + escapeHTML(h.action || '') +
+    (h.remark ? ' — ' + escapeHTML(h.remark) : '') +
+    (h.at ? ' <span style="color:var(--text3)">(' + escapeHTML(new Date(h.at).toLocaleString()) + ')</span>' : '') +
+    '</div>'
+  ).join('') || '<div style="color:var(--text3);font-size:0.84rem">No history yet</div>';
+  const body = document.getElementById('wf-modal-body');
+  document.getElementById('wf-modal-title').textContent = 'Request detail';
+  body.innerHTML =
+    '<div class="form-group"><label>Title</label><div style="font-weight:700">' + escapeHTML(it.title || '(untitled)') + '</div></div>' +
+    '<div class="form-group"><label>Stage</label><div>' + escapeHTML(STAGE_LABELS[it.stage] || it.stage) + '</div></div>' +
+    '<div class="form-group"><label>PDF</label><div>' + (it.pdf_url ? '<a href="' + escapeHTML(it.pdf_url) + '" target="_blank" rel="noopener">' + escapeHTML(it.pdf_url) + '</a>' : '—') + '</div></div>' +
+    '<div class="form-group"><label>Meta</label><div style="font-size:0.86rem">Year: ' + escapeHTML(it.year || '—') +
+    ' · Sem: ' + escapeHTML(String(it.semester || '—')) +
+    ' · Type: ' + escapeHTML(TYPE_LABELS[normalizeType(it.type)] || it.type || '—') +
+    ' · Courses: ' + escapeHTML((it.course || []).map(c => COURSE_LABELS[c] || c).join(', ') || '—') + '</div></div>' +
+    '<div class="form-group"><label>Notes</label><div style="font-size:0.86rem">' + escapeHTML(it.notes || '—') + '</div></div>' +
+    '<div class="form-group"><label>History</label>' + hist + '</div>' +
+    '<div class="modal-actions"><button type="button" class="btn-cancel" onclick="closeWorkflowModal()">Close</button></div>';
+  document.getElementById('workflow-modal').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function workflowPdfPreviewHtml(pdfUrl) {
+  if (!pdfUrl) {
+    return '<div class="pdf-preview-box empty" style="margin:10px 0;min-height:120px">No PDF linked yet</div>';
+  }
+  const previewUrl = getDrivePreviewUrl(pdfUrl);
+  if (previewUrl) {
+    return '<div class="pdf-preview-box" style="margin:10px 0;min-height:200px">' +
+      '<iframe src="' + escapeHTML(previewUrl) + '" title="PDF Preview" allow="autoplay"></iframe>' +
+      '<a class="preview-link" href="' + escapeHTML(pdfUrl) + '" target="_blank" rel="noopener">Open ↗</a></div>';
+  }
+  return '<div class="pdf-preview-box empty" style="margin:10px 0">' +
+    '<a href="' + escapeHTML(pdfUrl) + '" target="_blank" rel="noopener">Open PDF link ↗</a></div>';
+}
+
+function openWorkflowAction(id) {
+  const it = findWorkflowItem(id);
+  if (!it) { showToast('Item not found', 'error'); return; }
+  const stage = it.stage || 'soft_copy';
+  if (!canProcessStage(stage)) {
+    showToast('This stage is not assigned to your volunteer type', 'error');
+    return;
+  }
+  const body = document.getElementById('wf-modal-body');
+  document.getElementById('wf-modal-title').textContent = 'Process · ' + (STAGE_LABELS[stage] || stage);
+
+  // Always show what is being passed to the next desk
+  let formHtml = '<input type="hidden" id="wf-id" value="' + escapeHTML(String(it.id)) + '">' +
+    '<input type="hidden" id="wf-stage" value="' + escapeHTML(stage) + '">' +
+    '<div style="margin-bottom:8px;font-size:0.86rem;color:var(--text2)">Current title: <strong>' +
+    escapeHTML(it.title || '(untitled — Resource will set)') + '</strong></div>' +
+    '<div style="font-size:0.78rem;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:4px">PDF being sent to next desk</div>' +
+    workflowPdfPreviewHtml(it.pdf_url);
+
+  if (stage === 'soft_copy') {
+    // Soft Copy only fixes/replaces PDF link; title is Resource’s job
+    formHtml +=
+      '<div class="form-group"><label>PDF URL *</label><input type="url" id="wf-pdf" required value="' + escapeHTML(it.pdf_url || '') + '" oninput="(function(el){var box=el.parentNode.querySelector(\'.live-prev\');if(!box)return;box.outerHTML=workflowPdfPreviewHtml(el.value);})(this)"></div>' +
+      '<div class="form-group"><label>Notes for Resource</label><input type="text" id="wf-notes" value="' + escapeHTML(it.notes || '') + '"></div>' +
+      '<div class="modal-actions">' +
+      '<button type="button" class="btn-cancel" onclick="closeWorkflowModal()">Cancel</button>' +
+      '<button type="button" class="btn-save" onclick="advanceWorkflowItem(\'forward\')"><i class="fa-solid fa-arrow-right"></i> Forward to Resource</button>' +
+      '</div>';
+  } else if (stage === 'resource') {
+    // Resource Management: set paper / course title — Soft Copy already supplied PDF + notes
+    formHtml +=
+      '<div style="background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:0.84rem;color:var(--text2)">' +
+        '<div style="font-weight:700;color:var(--text);margin-bottom:4px"><i class="fa-solid fa-inbox" style="margin-right:6px;opacity:.7"></i>From Soft Copy</div>' +
+        '<div>Submitted by: <strong>' + escapeHTML(it.submitted_by || '—') + '</strong>' +
+        (it.submitted_at ? ' · ' + escapeHTML(new Date(it.submitted_at).toLocaleString()) : '') + '</div>' +
+        '<div style="margin-top:4px">Soft Copy note: <em>' + escapeHTML(it.notes || '(none)') + '</em></div>' +
+        (it.pdf_url ? '<div style="margin-top:4px;word-break:break-all">PDF: <a href="' + escapeHTML(it.pdf_url) + '" target="_blank" rel="noopener">' + escapeHTML(it.pdf_url) + '</a></div>' : '') +
+      '</div>' +
+      '<div class="form-group"><label>Paper / course title *</label><input type="text" id="wf-title" required value="' + escapeHTML(it.title || '') + '" placeholder="e.g. Cell Biology"></div>' +
+      '<div class="form-group"><label>Notes for Data Entry (optional)</label><input type="text" id="wf-notes" value="" placeholder="Extra note for Data Entry desk"></div>' +
+      '<div class="modal-actions">' +
+      '<button type="button" class="btn-cancel" onclick="closeWorkflowModal()">Cancel</button>' +
+      '<button type="button" class="btn-export" onclick="advanceWorkflowItem(\'revert\')" title="Send back to Soft Copy"><i class="fa-solid fa-rotate-left"></i> Revert to Soft Copy</button>' +
+      '<button type="button" class="btn-save" onclick="advanceWorkflowItem(\'forward\')"><i class="fa-solid fa-arrow-right"></i> Forward to Data Entry</button>' +
+      '</div>';
+  } else if (stage === 'data_entry') {
+
+
+    const courses = Array.isArray(it.course) ? it.course : [];
+    formHtml +=
+      '<div class="form-group"><label>Title (read-only)</label><input type="text" id="wf-title" value="' + escapeHTML(it.title || '') + '" readonly style="opacity:0.85"></div>' +
+      '<div class="form-row-3">' +
+      '<div class="form-group"><label>University *</label><select id="wf-university"><option value="MPKV Rahuri">MPKV Rahuri</option><option value="MPKV">MPKV</option><option value="Other">Other</option></select></div>' +
+      '<div class="form-group"><label>Exam Year *</label><input type="text" id="wf-year" required value="' + escapeHTML(it.year || '') + '" placeholder="2025-26"></div>' +
+      '<div class="form-group"><label>Semester *</label><select id="wf-semester" required><option value="">Select</option>' +
+      [1,2,3,4,5,6,7,8].map(n => '<option value="' + n + '"' + (String(it.semester) === String(n) ? ' selected' : '') + '>' + n + '</option>').join('') +
+      '</select></div></div>' +
+      '<div class="form-group"><label>Paper Type *</label><select id="wf-type" required>' +
+      '<option value="regular"' + (normalizeType(it.type) === 'regular' ? ' selected' : '') + '>Regular (End Semester)</option>' +
+      '<option value="midterm"' + (normalizeType(it.type) === 'midterm' ? ' selected' : '') + '>Mid Term</option>' +
+      '<option value="supplementary"' + (normalizeType(it.type) === 'supplementary' ? ' selected' : '') + '>Supplementary</option>' +
+      '</select></div>' +
+      '<div class="form-group"><label>Branch(es) *</label><div class="branch-grid" id="wf-branch-grid">' +
+      Object.keys(COURSE_LABELS).map(code => {
+        const checked = courses.includes(code);
+        return '<label class="branch-chip' + (checked ? ' checked' : '') + '" data-value="' + code + '"><input type="checkbox" value="' + code + '"' + (checked ? ' checked' : '') + '> ' + escapeHTML(COURSE_LABELS[code]) + '</label>';
+      }).join('') +
+      '</div></div>' +
+      '<div class="form-group"><label>Notes</label><input type="text" id="wf-notes" value="' + escapeHTML(it.notes || '') + '"></div>' +
+      '<div class="modal-actions">' +
+      '<button type="button" class="btn-cancel" onclick="closeWorkflowModal()">Cancel</button>' +
+      '<button type="button" class="btn-export" onclick="advanceWorkflowItem(\'revert\')"><i class="fa-solid fa-rotate-left"></i> Revert to Resource</button>' +
+      '<button type="button" class="btn-save" onclick="advanceWorkflowItem(\'forward\')"><i class="fa-solid fa-arrow-right"></i> Send for Verification</button>' +
+      '</div>';
+  } else if (stage === 'verification') {
+    formHtml +=
+      '<div class="form-group"><label>Title</label><div style="font-weight:700">' + escapeHTML(it.title || '—') + '</div></div>' +
+      '<div class="form-group"><label>Metadata</label><div style="font-size:0.86rem">Year ' + escapeHTML(it.year || '—') +
+      ' · Sem ' + escapeHTML(String(it.semester || '—')) +
+      ' · ' + escapeHTML(TYPE_LABELS[normalizeType(it.type)] || '—') +
+      ' · ' + escapeHTML((it.course || []).map(c => COURSE_LABELS[c] || c).join(', ') || '—') + '</div></div>' +
+      '<div class="form-group"><label>Remark (required when reverting)</label><textarea id="wf-remark" rows="3" placeholder="Reason for approval note or revert…">' + escapeHTML(it.remark || '') + '</textarea></div>' +
+      '<div class="form-group"><label>If reverting, send back to</label>' +
+      '<select id="wf-revert-to">' +
+      '<option value="data_entry">Data Entry</option>' +
+      '<option value="resource">Resource Management</option>' +
+      '<option value="soft_copy">Soft Copy</option>' +
+      '</select></div>' +
+      '<div class="modal-actions" style="flex-wrap:wrap">' +
+      '<button type="button" class="btn-cancel" onclick="closeWorkflowModal()">Cancel</button>' +
+      '<button type="button" class="btn-export" style="border-color:#dc2626;color:#dc2626" onclick="advanceWorkflowItem(\'revert\')"><i class="fa-solid fa-rotate-left"></i> Revert with remark</button>' +
+      '<button type="button" class="btn-save" onclick="advanceWorkflowItem(\'approve\')"><i class="fa-solid fa-check"></i> Approve → Publish to Papers</button>' +
+      '</div>';
+  }
+
+  body.innerHTML = formHtml;
+  // Re-bind branch chips inside modal
+  if (stage === 'data_entry') {
+    document.querySelectorAll('#wf-branch-grid .branch-chip').forEach(chip => {
+      const cb = chip.querySelector('input');
+      chip.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        cb.checked = !cb.checked;
+        chip.classList.toggle('checked', cb.checked);
+      });
+    });
+    if (it.university) {
+      const sel = document.getElementById('wf-university');
+      if (sel) sel.value = it.university;
+    }
+  }
+  document.getElementById('workflow-modal').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeWorkflowModal() {
+  document.getElementById('workflow-modal').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+async function advanceWorkflowItem(action) {
+  const id = document.getElementById('wf-id')?.value;
+  const stage = document.getElementById('wf-stage')?.value;
+  if (!id || !stage) {
+    showToast('Missing request id/stage — close and open Process again', 'error');
+    return;
+  }
+
+  const payload = { id: String(id), stage: String(stage), action: String(action) };
+  try {
+    if (stage === 'soft_copy') {
+      payload.pdf_url = (document.getElementById('wf-pdf')?.value || '').trim();
+      payload.notes = (document.getElementById('wf-notes')?.value || '').trim();
+      if (action === 'forward') {
+        if (!payload.pdf_url) throw new Error('PDF URL is required');
+        payload.next_stage = 'resource';
+      }
+    } else if (stage === 'resource') {
+      payload.title = (document.getElementById('wf-title')?.value || '').trim();
+      payload.notes = (document.getElementById('wf-notes')?.value || '').trim();
+      if (action === 'forward') {
+        if (!payload.title) throw new Error('Paper / course title is required');
+        payload.next_stage = 'data_entry';
+      }
+      if (action === 'revert') {
+        payload.next_stage = 'soft_copy';
+        payload.remark = payload.notes || 'Reverted to Soft Copy';
+      }
+    } else if (stage === 'data_entry') {
+      payload.title = (document.getElementById('wf-title')?.value || '').trim();
+      payload.year = (document.getElementById('wf-year')?.value || '').trim();
+      payload.semester = String(document.getElementById('wf-semester')?.value || '').trim();
+      payload.type = normalizeType(document.getElementById('wf-type')?.value);
+      payload.university = document.getElementById('wf-university')?.value || 'MPKV Rahuri';
+      payload.notes = (document.getElementById('wf-notes')?.value || '').trim();
+      payload.course = [...document.querySelectorAll('#wf-branch-grid input:checked')].map(c => c.value);
+      if (action === 'forward') {
+        if (!payload.year) throw new Error('Exam year is required');
+        if (!payload.semester) throw new Error('Semester is required');
+        if (!payload.course.length) throw new Error('Select at least one branch');
+        payload.next_stage = 'verification';
+      }
+      if (action === 'revert') {
+        payload.next_stage = 'resource';
+        payload.remark = payload.notes || 'Reverted to Resource';
+      }
+    } else if (stage === 'verification') {
+      payload.remark = (document.getElementById('wf-remark')?.value || '').trim();
+      if (action === 'approve') {
+        payload.next_stage = 'approved';
+        payload.action = 'approve';
+      } else if (action === 'revert') {
+        if (!payload.remark) throw new Error('Remark is required when reverting');
+        payload.next_stage = document.getElementById('wf-revert-to')?.value || 'data_entry';
+        payload.action = 'revert';
+      }
+    } else {
+      throw new Error('Unknown stage: ' + stage);
+    }
+
+    const res = await api('advanceWorkflow', payload);
+    const msg = (res && res.message)
+      ? res.message
+      : (action === 'approve' ? 'Paper approved and published'
+        : (action === 'revert' ? 'Sent back with remark' : 'Forwarded to next desk'));
+    showToast(msg);
+    closeWorkflowModal();
+    await loadWorkflow();
+    if (action === 'approve') {
+      try { await loadPapers(); } catch (e) {}
+      try { await loadDashboard(); } catch (e) {}
+    }
+  } catch (err) {
+    showToast(err.message || 'Action failed', 'error');
+  }
+}
+
+
+/* ── Soft Copy: dynamic PDF URL rows (+ to add more) ── */
+let _pdfRowSeq = 0;
+function addPdfUrlRow(prefillUrl, prefillNotes) {
+  const box = document.getElementById('pdf-url-rows');
+  if (!box) return;
+  const id = 'pdfrow-' + (++_pdfRowSeq);
+  const wrap = document.createElement('div');
+  wrap.className = 'pdf-url-row';
+  wrap.id = id;
+  wrap.style.cssText = 'border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:12px;background:var(--bg)';
+  wrap.innerHTML =
+    '<div style="display:flex;gap:8px;align-items:flex-start">' +
+      '<div style="flex:1">' +
+        '<label style="display:block;font-size:0.72rem;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px">Google Drive PDF link *</label>' +
+        '<input type="url" class="s-pdf-url" placeholder="https://drive.google.com/file/d/.../view" value="' + escapeHTML(prefillUrl || '') + '" ' +
+          'style="width:100%;background:#fff;border:1.5px solid var(--border);border-radius:11px;padding:11px 14px;font-family:inherit;font-size:0.9rem" ' +
+          'oninput="previewPdfRow(this)">' +
+      '</div>' +
+      '<button type="button" class="btn-sm btn-del" title="Remove this row" onclick="removePdfUrlRow(\'' + id + '\')" style="margin-top:22px;flex-shrink:0">' +
+        '<i class="fa-solid fa-xmark"></i>' +
+      '</button>' +
+    '</div>' +
+    '<div style="margin-top:8px">' +
+      '<label style="display:block;font-size:0.72rem;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px">Note for Resource (optional)</label>' +
+      '<input type="text" class="s-pdf-notes" placeholder="e.g. page 2 slightly blurred · from Lab" value="' + escapeHTML(prefillNotes || '') + '" ' +
+        'style="width:100%;background:#fff;border:1.5px solid var(--border);border-radius:11px;padding:10px 14px;font-family:inherit;font-size:0.88rem">' +
+    '</div>' +
+    '<div class="pdf-preview-box empty s-pdf-preview" style="margin-top:10px;min-height:140px">Paste a Drive link to preview the PDF</div>';
+  box.appendChild(wrap);
+  if (prefillUrl) {
+    const inp = wrap.querySelector('.s-pdf-url');
+    if (inp) previewPdfRow(inp);
+  }
+}
+function removePdfUrlRow(id) {
+  const box = document.getElementById('pdf-url-rows');
+  const el = document.getElementById(id);
+  if (!box || !el) return;
+  if (box.children.length <= 1) {
+    // keep at least one empty row
+    el.querySelector('.s-pdf-url').value = '';
+    el.querySelector('.s-pdf-notes').value = '';
+    const prev = el.querySelector('.s-pdf-preview');
+    if (prev) { prev.className = 'pdf-preview-box empty s-pdf-preview'; prev.innerHTML = 'Paste a Drive link to preview the PDF'; }
+    return;
+  }
+  el.remove();
+}
+function previewPdfRow(inputEl) {
+  const row = inputEl.closest('.pdf-url-row');
+  if (!row) return;
+  const box = row.querySelector('.s-pdf-preview');
+  if (!box) return;
+  const url = (inputEl.value || '').trim();
+  if (!url) {
+    box.className = 'pdf-preview-box empty s-pdf-preview';
+    box.innerHTML = 'Paste a Drive link to preview the PDF';
+    return;
+  }
+  const previewUrl = getDrivePreviewUrl(url);
+  if (previewUrl) {
+    box.className = 'pdf-preview-box s-pdf-preview';
+    box.innerHTML = '<iframe src="' + escapeHTML(previewUrl) + '" title="PDF Preview" allow="autoplay"></iframe>' +
+      '<a class="preview-link" href="' + escapeHTML(url) + '" target="_blank" rel="noopener">Open ↗</a>';
+  } else {
+    box.className = 'pdf-preview-box empty s-pdf-preview';
+    box.innerHTML = 'Link saved · preview not available for this URL type · <a href="' + escapeHTML(url) + '" target="_blank" rel="noopener">Open ↗</a>';
+  }
+}
+function collectPdfRows() {
+  const rows = [...document.querySelectorAll('#pdf-url-rows .pdf-url-row')];
+  const items = [];
+  const errors = [];
+  rows.forEach((row, idx) => {
+    const pdf = (row.querySelector('.s-pdf-url')?.value || '').trim();
+    const notes = (row.querySelector('.s-pdf-notes')?.value || '').trim();
+    if (!pdf) return; // skip empty rows
+    if (!/^https?:\/\//i.test(pdf)) {
+      errors.push('Row ' + (idx + 1) + ': invalid URL (must start with http/https)');
+      return;
+    }
+    items.push({ title: '', pdf_url: pdf, notes: notes });
+  });
+  return { items, errors };
+}
+async function submitAllPdfRows() {
+  if (!canSubmitSoftCopy()) {
+    showToast('Only Soft Copy volunteers can submit PDF links', 'error');
+    return;
+  }
+  const { items, errors } = collectPdfRows();
+  if (errors.length) {
+    showToast(errors[0], 'error');
+    return;
+  }
+  if (!items.length) {
+    showToast('Paste at least one Google Drive PDF link', 'error');
+    return;
+  }
+  const university = document.getElementById('s-university')?.value || 'MPKV Rahuri';
+  items.forEach(it => { it.university = university; it.stage = 'soft_copy'; });
+
+  if (!confirm('Submit ' + items.length + ' PDF link(s) to Resource Management?\n\nThey will name each paper next.')) return;
+
+  const btn = document.getElementById('btn-submit-all-pdfs');
+  const result = document.getElementById('submit-all-result');
+  if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Submitting…'; }
+  try {
+    const data = await api('submitWorkflow', { items });
+    const ok = data.added != null ? data.added : items.length;
+    if (result) {
+      result.style.display = 'block';
+      result.innerHTML = '<strong style="color:var(--success)"><i class="fa-solid fa-circle-check"></i> Submitted</strong> · ' +
+        ok + ' PDF(s) sent to Resource Management.';
+    }
+    showToast(ok + ' PDF(s) submitted to Resource Management');
+    // reset to one empty row
+    const box = document.getElementById('pdf-url-rows');
+    if (box) { box.innerHTML = ''; addPdfUrlRow(); }
+    loadWorkflow().catch(() => {});
+  } catch (err) {
+    if (result) {
+      result.style.display = 'block';
+      result.innerHTML = '<strong style="color:var(--danger)"><i class="fa-solid fa-circle-xmark"></i> Failed</strong> · ' +
+        escapeHTML(err.message || 'error');
+    }
+    showToast(err.message || 'Submit failed', 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Submit all to Resource Management';
+    }
+  }
+}
+
+
+
 (function init() {
   initBranchChips();
   applyLogo();
@@ -1875,6 +2668,7 @@ async function deleteNotice(id) {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       closePaperModal();
+      closeWorkflowModal();
       closeSidebar();
     }
   });
@@ -1884,6 +2678,7 @@ async function deleteNotice(id) {
   loadPublicNotices(); // show announcements on login for everyone
   const saved = safeSession.get('kkw_session');
   if (saved) {
+
     try { currentUser = JSON.parse(saved); enterApp(); }
     catch (e) { safeSession.remove('kkw_session'); }
   }
