@@ -943,7 +943,7 @@ tr:hover td{background:rgba(109,40,217,0.03)}
 <div class="toast" id="toast"></div>
 
 <script>
-const API_URL = 'https://script.google.com/macros/s/AKfycbzIJTy2ysvqStRfVQs30Cb_f4XzguVW3f1xrJnd6RbRRwi1ETnmpfBrA3XcrvVdEsoqwg/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbwyRG3qN3A0FfJjN-6F1iD365sGEPsu7alEia7iBrN_eJzWnuhHe4orZpEnU4AzlTuC/exec';
 /* Set official college logo URL here (PNG/SVG). Leave empty for KKW badge fallback. */
 const LOGO_URL = 'https://agri.kkwagh.edu.in/assets/front_end/images/logo.png';
 
@@ -2156,8 +2156,8 @@ async function deleteNotice(id) {
                                        submitted_by, submitted_at, updated_at } ] }
      submitWorkflow     → single or batch create at stage=soft_copy
      advanceWorkflow    → { id, stage, title?, year?, semester?, course?, type?,
-                            university?, notes?, remark?, action: 'forward'|'revert',
-                            revert_to?: stage }
+                            university?, notes?, remark?, step: 'forward'|'revert'|'approve',
+                            next_stage?: stage }
    ═══════════════════════════════════════════════════════════ */
 
 function updateSubmitPdfPreview(inputId, boxId) {
@@ -2452,7 +2452,9 @@ async function advanceWorkflowItem(action) {
     return;
   }
 
-  const payload = { id: String(id), stage: String(stage), action: String(action) };
+  // IMPORTANT: do NOT put workflow step in `action` — that field is reserved
+  // for the Apps Script router (advanceWorkflow). Use `step` instead.
+  const payload = { id: String(id), stage: String(stage), step: String(action) };
   try {
     if (stage === 'soft_copy') {
       payload.pdf_url = (document.getElementById('wf-pdf')?.value || '').trim();
@@ -2494,11 +2496,11 @@ async function advanceWorkflowItem(action) {
       payload.remark = (document.getElementById('wf-remark')?.value || '').trim();
       if (action === 'approve') {
         payload.next_stage = 'approved';
-        payload.action = 'approve';
+        payload.step = 'approve';
       } else if (action === 'revert') {
         if (!payload.remark) throw new Error('Remark is required when reverting');
         payload.next_stage = document.getElementById('wf-revert-to')?.value || 'data_entry';
-        payload.action = 'revert';
+        payload.step = 'revert';
       }
     } else {
       throw new Error('Unknown stage: ' + stage);
