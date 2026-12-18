@@ -1058,7 +1058,7 @@ tr:hover td{background:rgba(109,40,217,0.03)}
 <div class="toast" id="toast"></div>
 
 <script>
-const API_URL = 'https://script.google.com/macros/s/AKfycby77WMhaXxgLKFR0eu1E7IhKKavJj7ZG76IAU_VhOg1qQInt9do9scLB7R62WrSc2AvHw/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbwyRG3qN3A0FfJjN-6F1iD365sGEPsu7alEia7iBrN_eJzWnuhHe4orZpEnU4AzlTuC/exec';
 /* Set official college logo URL here (PNG/SVG). Leave empty for KKW badge fallback. */
 const LOGO_URL = 'https://agri.kkwagh.edu.in/assets/front_end/images/logo.png';
 
@@ -1754,14 +1754,31 @@ async function loadDashboard() {
       subjectsCovered = stats.subjects_covered || total;
     }
 
-    // Top stats row — official availability numbers
+    // Total Papers = Individual(1) + Collective(N subjects) — official material count
+    // Also show file breakdown for staff (individual/collective PDF files)
+    const comingSubjects = Math.max(0, subjectsCovered - allPapers.filter(p => {
+      const m = String(p.upload_mode || p.mode || 'individual').toLowerCase();
+      const sc = (m === 'collective') ? Math.max(parseInt(p.subject_count, 10) || 2, 2) : 1;
+      return !!p.pdf_url ? sc : 0;
+    }).reduce((a, p) => {
+      const m = String(p.upload_mode || p.mode || 'individual').toLowerCase();
+      return a + ((m === 'collective') ? Math.max(parseInt(p.subject_count, 10) || 2, 2) : 1);
+    }, 0));
+    // available subjects
+    let availableSubjects = 0;
+    allPapers.forEach(p => {
+      const m = String(p.upload_mode || p.mode || 'individual').toLowerCase();
+      const sc = (m === 'collective') ? Math.max(parseInt(p.subject_count, 10) || 2, 2) : 1;
+      if (p.pdf_url) availableSubjects += sc;
+    });
+
     document.getElementById('stats-grid').innerHTML =
-      '<div class="stat-card"><div class="num">' + total + '</div><div class="label">Total Papers</div></div>' +
-      '<div class="stat-card"><div class="num">' + available + '</div><div class="label">With PDF</div></div>' +
-      '<div class="stat-card"><div class="num">' + comingSoon + '</div><div class="label">Coming Soon</div></div>' +
+      '<div class="stat-card"><div class="num">' + subjectsCovered + '</div><div class="label">Total Papers</div><div class="type-hint-mini">subjects · ind. + collective</div></div>' +
+      '<div class="stat-card"><div class="num">' + availableSubjects + '</div><div class="label">With PDF</div><div class="type-hint-mini">subjects available</div></div>' +
+      '<div class="stat-card"><div class="num">' + Math.max(0, subjectsCovered - availableSubjects) + '</div><div class="label">Coming Soon</div></div>' +
       '<div class="stat-card stat-type-regular"><div class="num">' + individualN + '</div><div class="label">Individual PDFs</div><div class="type-hint-mini">1 subject each</div></div>' +
       '<div class="stat-card stat-type-supp"><div class="num">' + collectiveN + '</div><div class="label">Collective PDFs</div><div class="type-hint-mini">merged multi-subject</div></div>' +
-      '<div class="stat-card stat-type-midterm"><div class="num">' + subjectsCovered + '</div><div class="label">Subjects Covered</div><div class="type-hint-mini">official material count</div></div>';
+      '<div class="stat-card"><div class="num">' + total + '</div><div class="label">PDF Files</div><div class="type-hint-mini">rows in library</div></div>';
 
     // Dedicated type breakdown cards (Regular / Mid Term / Supplementary)
     const setDashCount = (id, n, withPdf, withoutPdf) => {
