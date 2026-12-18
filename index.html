@@ -390,6 +390,30 @@ tr:hover td{background:rgba(109,40,217,0.03)}
 .login-notices.empty{display:none}
 .badge-priority-high{background:#fef2f2;color:#dc2626}
 .badge-priority-normal{background:var(--p-light);color:var(--p2)}
+
+/* Upload mode (Individual / Collective) */
+.mode-toggle{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.mode-chip{
+  display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border:1.5px solid var(--border);
+  border-radius:999px;font-size:0.78rem;font-weight:700;color:var(--text2);cursor:pointer;background:#fff;
+  transition:all .15s;user-select:none
+}
+.mode-chip input{display:none}
+.mode-chip:hover{border-color:var(--p);color:var(--p);background:var(--p-light)}
+.mode-chip.checked{background:var(--p-light);border-color:var(--p);color:var(--p2);box-shadow:0 0 0 2px rgba(109,40,217,0.12)}
+.badge-mode-individual{background:#ecfdf5;color:#047857}
+.badge-mode-collective{background:#fef3c7;color:#b45309}
+.contrib-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:12px}
+.contrib-card{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:14px 16px}
+.contrib-card .c-num{font-family:'Syne',sans-serif;font-size:1.45rem;font-weight:800;color:var(--p)}
+.contrib-card .c-label{font-size:0.7rem;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:0.6px;margin-top:2px}
+.report-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:16px}
+@media print{
+  body *{visibility:hidden}
+  #print-report-root, #print-report-root *{visibility:visible}
+  #print-report-root{position:absolute;left:0;top:0;width:100%}
+  @page{size:A4 landscape;margin:12mm}
+}
 </style>
 </head>
 <body>
@@ -483,6 +507,7 @@ tr:hover td{background:rgba(109,40,217,0.03)}
       <div class="side-item hidden" data-page="backup" id="nav-backup" onclick="showPage('backup')"><span class="icon"><i class="fa-solid fa-database"></i></span> Backup &amp; Import</div>
       <div class="side-item hidden" data-page="notices" id="nav-notices" onclick="showPage('notices')"><span class="icon"><i class="fa-solid fa-bullhorn"></i></span> Notices</div>
       <div class="side-item hidden" data-page="users" id="nav-users" onclick="showPage('users')"><span class="icon"><i class="fa-solid fa-users"></i></span> User Management</div>
+      <div class="side-item hidden" data-page="reports" id="nav-reports" onclick="showPage('reports')"><span class="icon"><i class="fa-solid fa-file-pdf"></i></span> Reports</div>
     </aside>
 
 
@@ -534,6 +559,17 @@ tr:hover td{background:rgba(109,40,217,0.03)}
           <div class="chart-card"><h3><i class="fa-solid fa-layer-group" style="margin-right:6px;opacity:.7"></i>By Semester</h3><div class="chart-wrap"><canvas id="chart-sem"></canvas></div></div>
           <div class="chart-card"><h3><i class="fa-solid fa-calendar" style="margin-right:6px;opacity:.7"></i>By Academic Year</h3><div class="chart-wrap"><canvas id="chart-year"></canvas></div></div>
           <div class="chart-card"><h3><i class="fa-solid fa-chart-column" style="margin-right:6px;opacity:.7"></i>Type × PDF Status</h3><div class="chart-wrap"><canvas id="chart-type-pdf"></canvas></div></div>
+        </div>
+        <div class="panel" id="panel-my-contribution">
+          <h3><i class="fa-solid fa-trophy" style="margin-right:6px"></i> My Contribution</h3>
+          <p style="font-size:0.82rem;color:var(--text3);margin-bottom:12px">Your work on the PYQ pipeline — submissions, stages handled, and recent activity.</p>
+          <div class="contrib-grid" id="contrib-stats">
+            <div class="contrib-card"><div class="c-num" id="contrib-submitted">0</div><div class="c-label">PDFs submitted</div></div>
+            <div class="contrib-card"><div class="c-num" id="contrib-processed">0</div><div class="c-label">Items processed</div></div>
+            <div class="contrib-card"><div class="c-num" id="contrib-collective">0</div><div class="c-label">Collective PDFs</div></div>
+            <div class="contrib-card"><div class="c-num" id="contrib-subjects">0</div><div class="c-label">Subjects covered</div></div>
+          </div>
+          <div id="contrib-list" style="font-size:0.86rem;color:var(--text2)">Loading your activity…</div>
         </div>
         <div class="panel">
           <h3><i class="fa-solid fa-clock-rotate-left" style="margin-right:6px"></i> Recent Activity</h3>
@@ -637,6 +673,10 @@ tr:hover td{background:rgba(109,40,217,0.03)}
               <option value="Other">Other</option>
             </select>
           </div>
+          <p style="font-size:0.82rem;color:var(--text2);margin-bottom:12px;background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:10px 12px">
+            <i class="fa-solid fa-layer-group" style="margin-right:6px;color:var(--p)"></i>
+            For each PDF choose <strong>Individual</strong> (one subject) or <strong>Collective</strong> (merged multi-subject PDF). Collective asks for number of subjects — used in dashboards &amp; reports.
+          </p>
 
           <div id="pdf-url-rows">
             <!-- rows injected by JS -->
@@ -663,6 +703,56 @@ tr:hover td{background:rgba(109,40,217,0.03)}
       </section>
 
 
+
+
+      <!-- ═══════ REPORTS (Admin / Principal) ═══════ -->
+      <section id="page-reports" class="page hidden">
+        <div class="page-header">
+          <div>
+            <h1><i class="fa-solid fa-file-pdf" style="margin-right:8px;opacity:.8"></i>Performance Reports</h1>
+            <p>Landscape PDF reports · volunteer &amp; college contribution · Admin &amp; Principal</p>
+          </div>
+        </div>
+        <div class="panel">
+          <h3><i class="fa-solid fa-sliders" style="margin-right:6px"></i> Generate Report</h3>
+          <div class="report-filters">
+            <div class="form-group">
+              <label>Report type</label>
+              <select id="rpt-type">
+                <option value="volunteer">Volunteer performance</option>
+                <option value="college">College / overall summary</option>
+                <option value="submissions">PDF submissions log</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Scope</label>
+              <select id="rpt-scope">
+                <option value="all">All colleges</option>
+                <option value="bsc_hons_agri">B.Sc Agriculture</option>
+                <option value="bsc_hons_abm">B.Sc ABM</option>
+                <option value="bsc_hons_horti">B.Sc Horticulture</option>
+                <option value="btech_agri_engg">B.Tech Agril. Engg</option>
+                <option value="btech_biotech">B.Tech Biotechnology</option>
+                <option value="btech_food">B.Tech Food Technology</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Focus volunteer (optional)</label>
+              <input type="text" id="rpt-volunteer" placeholder="user_id or name">
+            </div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:10px">
+            <button type="button" class="btn-add" onclick="generatePerformanceReport()"><i class="fa-solid fa-file-arrow-down"></i> Download Landscape PDF</button>
+            <button type="button" class="btn-export" onclick="previewPerformanceReport()"><i class="fa-solid fa-eye"></i> Preview in browser</button>
+            <button type="button" class="btn-refresh" onclick="loadReportSourceData()"><i class="fa-solid fa-arrows-rotate"></i> Refresh data</button>
+          </div>
+          <p class="backup-hint" style="margin-top:12px">Report is built from papers + workflow items already loaded in this session (and refreshed on demand). Print dialog uses <strong>A4 landscape</strong> — choose “Save as PDF”.</p>
+        </div>
+        <div class="panel">
+          <h3><i class="fa-solid fa-table" style="margin-right:6px"></i> Live snapshot</h3>
+          <div id="report-snapshot" style="font-size:0.86rem;color:var(--text2)">Open this page or click Refresh to load snapshot stats.</div>
+        </div>
+      </section>
 
       <section id="page-backup" class="page hidden">
         <div class="page-header">
@@ -885,6 +975,22 @@ tr:hover td{background:rgba(109,40,217,0.03)}
           <option value="supplementary">Supplementary</option>
         </select>
       </div>
+      <div class="form-group">
+        <label>Upload mode *</label>
+        <div class="mode-toggle" id="p-mode-toggle">
+          <label class="mode-chip checked" data-mode="individual" onclick="setPaperUploadMode('individual')">
+            <input type="radio" name="p-upload-mode" value="individual" checked> Individual (single subject)
+          </label>
+          <label class="mode-chip" data-mode="collective" onclick="setPaperUploadMode('collective')">
+            <input type="radio" name="p-upload-mode" value="collective"> Collective (merged PDF)
+          </label>
+        </div>
+        <div id="p-subject-count-wrap" class="form-group" style="display:none;margin-top:10px;max-width:220px">
+          <label>No. of subjects / courses in this PDF *</label>
+          <input type="number" id="p-subject-count" min="2" max="50" step="1" placeholder="e.g. 5" value="2">
+          <small style="display:block;margin-top:4px;font-size:0.72rem;color:var(--text3)">How many distinct papers are combined in this file</small>
+        </div>
+      </div>
       <div class="form-row-3">
         <div class="form-group"><label>University *</label>
           <select id="p-university" required>
@@ -943,7 +1049,7 @@ tr:hover td{background:rgba(109,40,217,0.03)}
 <div class="toast" id="toast"></div>
 
 <script>
-const API_URL = 'https://script.google.com/macros/s/AKfycbwyRG3qN3A0FfJjN-6F1iD365sGEPsu7alEia7iBrN_eJzWnuhHe4orZpEnU4AzlTuC/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbxvKi9OnG_CUivyuMcP8PGaVqJfzjxk82WJ2imffENu46MHYYpLqDtz2SDHeajfQ5G8kQ/exec';
 /* Set official college logo URL here (PNG/SVG). Leave empty for KKW badge fallback. */
 const LOGO_URL = 'https://agri.kkwagh.edu.in/assets/front_end/images/logo.png';
 
@@ -1161,11 +1267,18 @@ function openPaperModal(paper = null) {
     document.getElementById('p-university').value = paper.university || 'MPKV Rahuri';
     document.getElementById('p-pdf').value = paper.pdf_url || '';
     setSelectedCourses(paper.course || []);
+    const um = String(paper.upload_mode || paper.mode || 'individual').toLowerCase();
+    setPaperUploadMode(um === 'collective' ? 'collective' : 'individual');
+    const scEl = document.getElementById('p-subject-count');
+    if (scEl) scEl.value = paper.subject_count || (um === 'collective' ? 2 : 1);
     updatePdfPreview();
   } else {
     document.getElementById('modal-title').textContent = 'Add New Paper';
     document.getElementById('p-university').value = 'MPKV Rahuri';
     document.getElementById('p-type').value = currentPaperType || 'regular';
+    setPaperUploadMode('individual');
+    const scEl = document.getElementById('p-subject-count');
+    if (scEl) scEl.value = 2;
   }
   modal.classList.add('open');
   document.body.style.overflow = 'hidden';
@@ -1223,7 +1336,7 @@ function logout() {
   destroyCharts();
   closeSidebar();
   // Always hide restricted nav on logout
-  ['nav-users','nav-notices','nav-backup'].forEach(id => {
+  ['nav-users','nav-notices','nav-backup','nav-reports'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.classList.add('hidden');
   });
@@ -1307,6 +1420,11 @@ function enterApp() {
     if (navUsers) navUsers.classList.add('hidden');
     if (navNotices) navNotices.classList.add('hidden');
   }
+  const navReports = document.getElementById('nav-reports');
+  if (navReports) {
+    if (role === 'admin' || role === 'principal') navReports.classList.remove('hidden');
+    else navReports.classList.add('hidden');
+  }
   if (canAccessBackup()) {
     if (navBackup) navBackup.classList.remove('hidden');
   } else {
@@ -1331,7 +1449,9 @@ function enterApp() {
   loadDashboard();
   // Preload workflow badge
   if (role === 'volunteer' || role === 'admin' || role === 'staff' || role === 'principal') {
-    loadWorkflow().catch(() => {});
+    loadWorkflow().then(() => updateMyContribution()).catch(() => {});
+  } else {
+    updateMyContribution().catch(() => {});
   }
 }
 
@@ -1378,6 +1498,17 @@ function showPage(page) {
     if (!canSubmitSoftCopy()) {
       showToast('PDF submission is only for Soft Copy volunteers', 'error');
     }
+  }
+  if (page === 'reports') {
+    if (!['admin','principal'].includes(String(currentUser?.role || '').toLowerCase())) {
+      showToast('Reports are restricted to Admin / Principal', 'error');
+      showPage('dashboard');
+      return;
+    }
+    loadReportSourceData();
+  }
+  if (page === 'dashboard') {
+    updateMyContribution().catch(() => {});
   }
 }
 
@@ -1679,6 +1810,8 @@ function exportFullBackup() {
       course: Array.isArray(p.course) ? p.course : [],
       university: p.university || 'MPKV Rahuri',
       pdf_url: p.pdf_url || '',
+      upload_mode: p.upload_mode || p.mode || 'individual',
+      subject_count: p.subject_count || 1,
       id: p.id || null
     }))
   };
@@ -1770,7 +1903,10 @@ async function runImport() {
         pdf_url: String(p.pdf_url || '').trim(),
         university: p.university || 'MPKV Rahuri',
         type: paperType,
-        category: paperType
+        category: paperType,
+        upload_mode: p.upload_mode || p.mode || 'individual',
+        mode: p.upload_mode || p.mode || 'individual',
+        subject_count: p.subject_count || 1
       });
       ok++;
     } catch (err) {
@@ -1885,7 +2021,11 @@ function renderPapersTable(list) {
   const canDelete = ['admin','principal','staff'].includes(currentUser.role);
   tbody.innerHTML = list.map((p) => {
     const realIdx = allPapers.indexOf(p);
-    return '<tr><td><strong>' + escapeHTML(p.title) + '</strong></td>' +
+    const um = String(p.upload_mode || p.mode || '').toLowerCase();
+    const modeBadge = um === 'collective'
+      ? ' <span class="badge badge-mode-collective">Collective' + (p.subject_count ? ' · ' + p.subject_count : '') + '</span>'
+      : (um === 'individual' ? ' <span class="badge badge-mode-individual">Individual</span>' : '');
+    return '<tr><td><strong>' + escapeHTML(p.title) + '</strong>' + modeBadge + '</td>' +
       '<td><span class="badge badge-sem">' + escapeHTML(p.semester) + '</span></td>' +
       '<td><span class="badge badge-year">' + escapeHTML(p.year) + '</span></td>' +
       '<td style="font-size:0.8rem;max-width:280px">' + courseBadges(p.course) + '</td>' +
@@ -1950,6 +2090,12 @@ async function submitPaper(e) {
     const selectedCourses = getSelectedCourses();
     if (!selectedCourses.length) throw new Error('Please select at least one branch');
     const paperType = normalizeType(document.getElementById('p-type').value);
+    const uploadMode = getPaperUploadMode();
+    let subjectCount = 1;
+    if (uploadMode === 'collective') {
+      subjectCount = parseInt(document.getElementById('p-subject-count')?.value || '0', 10);
+      if (!subjectCount || subjectCount < 2) throw new Error('Collective PDF requires number of subjects ≥ 2');
+    }
     const payload = {
       title: document.getElementById('p-title').value.trim(),
       year: document.getElementById('p-year').value.trim(),
@@ -1958,7 +2104,10 @@ async function submitPaper(e) {
       pdf_url: document.getElementById('p-pdf').value.trim(),
       university: document.getElementById('p-university').value,
       type: paperType,
-      category: paperType   // alias for backends that use either field
+      category: paperType,   // alias for backends that use either field
+      upload_mode: uploadMode,
+      mode: uploadMode,
+      subject_count: subjectCount
     };
     const editId = document.getElementById('edit-id').value;
     if (editId) {
@@ -2526,10 +2675,12 @@ async function advanceWorkflowItem(action) {
 
 /* ── Soft Copy: dynamic PDF URL rows (+ to add more) ── */
 let _pdfRowSeq = 0;
-function addPdfUrlRow(prefillUrl, prefillNotes) {
+function addPdfUrlRow(prefillUrl, prefillNotes, prefillMode, prefillSubjects) {
   const box = document.getElementById('pdf-url-rows');
   if (!box) return;
   const id = 'pdfrow-' + (++_pdfRowSeq);
+  const mode = (prefillMode === 'collective') ? 'collective' : 'individual';
+  const subjects = prefillSubjects || 2;
   const wrap = document.createElement('div');
   wrap.className = 'pdf-url-row';
   wrap.id = id;
@@ -2546,6 +2697,22 @@ function addPdfUrlRow(prefillUrl, prefillNotes) {
         '<i class="fa-solid fa-xmark"></i>' +
       '</button>' +
     '</div>' +
+    '<div style="margin-top:10px">' +
+      '<label style="display:block;font-size:0.72rem;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px">Upload mode *</label>' +
+      '<div class="mode-toggle">' +
+        '<label class="mode-chip' + (mode === 'individual' ? ' checked' : '') + '" onclick="setRowUploadMode(this,\'individual\')">' +
+          '<input type="radio" class="s-upload-mode" name="mode-' + id + '" value="individual"' + (mode === 'individual' ? ' checked' : '') + '> Individual' +
+        '</label>' +
+        '<label class="mode-chip' + (mode === 'collective' ? ' checked' : '') + '" onclick="setRowUploadMode(this,\'collective\')">' +
+          '<input type="radio" class="s-upload-mode" name="mode-' + id + '" value="collective"' + (mode === 'collective' ? ' checked' : '') + '> Collective (merged)' +
+        '</label>' +
+      '</div>' +
+      '<div class="s-subject-wrap" style="display:' + (mode === 'collective' ? 'block' : 'none') + ';margin-top:10px;max-width:240px">' +
+        '<label style="display:block;font-size:0.72rem;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px">No. of subjects / courses *</label>' +
+        '<input type="number" class="s-subject-count" min="2" max="50" step="1" value="' + subjects + '" ' +
+          'style="width:100%;background:#fff;border:1.5px solid var(--border);border-radius:11px;padding:10px 14px;font-family:inherit;font-size:0.88rem">' +
+      '</div>' +
+    '</div>' +
     '<div style="margin-top:8px">' +
       '<label style="display:block;font-size:0.72rem;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px">Note for Resource (optional)</label>' +
       '<input type="text" class="s-pdf-notes" placeholder="e.g. page 2 slightly blurred · from Lab" value="' + escapeHTML(prefillNotes || '') + '" ' +
@@ -2558,6 +2725,30 @@ function addPdfUrlRow(prefillUrl, prefillNotes) {
     if (inp) previewPdfRow(inp);
   }
 }
+function setRowUploadMode(labelEl, mode) {
+  const row = labelEl.closest('.pdf-url-row');
+  if (!row) return;
+  row.querySelectorAll('.mode-chip').forEach(c => c.classList.remove('checked'));
+  labelEl.classList.add('checked');
+  const radio = labelEl.querySelector('input');
+  if (radio) radio.checked = true;
+  const wrap = row.querySelector('.s-subject-wrap');
+  if (wrap) wrap.style.display = (mode === 'collective') ? 'block' : 'none';
+}
+function setPaperUploadMode(mode) {
+  document.querySelectorAll('#p-mode-toggle .mode-chip').forEach(c => {
+    const on = c.dataset.mode === mode;
+    c.classList.toggle('checked', on);
+    const r = c.querySelector('input');
+    if (r) r.checked = on;
+  });
+  const wrap = document.getElementById('p-subject-count-wrap');
+  if (wrap) wrap.style.display = (mode === 'collective') ? 'block' : 'none';
+}
+function getPaperUploadMode() {
+  const checked = document.querySelector('input[name="p-upload-mode"]:checked');
+  return checked ? checked.value : 'individual';
+}
 function removePdfUrlRow(id) {
   const box = document.getElementById('pdf-url-rows');
   const el = document.getElementById(id);
@@ -2566,6 +2757,10 @@ function removePdfUrlRow(id) {
     // keep at least one empty row
     el.querySelector('.s-pdf-url').value = '';
     el.querySelector('.s-pdf-notes').value = '';
+    const sc = el.querySelector('.s-subject-count');
+    if (sc) sc.value = '2';
+    const ind = el.querySelector('.mode-chip[onclick*="individual"]') || el.querySelector('.mode-chip');
+    if (ind) setRowUploadMode(ind, 'individual');
     const prev = el.querySelector('.s-pdf-preview');
     if (prev) { prev.className = 'pdf-preview-box empty s-pdf-preview'; prev.innerHTML = 'Paste a Drive link to preview the PDF'; }
     return;
@@ -2599,13 +2794,31 @@ function collectPdfRows() {
   const errors = [];
   rows.forEach((row, idx) => {
     const pdf = (row.querySelector('.s-pdf-url')?.value || '').trim();
-    const notes = (row.querySelector('.s-pdf-notes')?.value || '').trim();
+    let notes = (row.querySelector('.s-pdf-notes')?.value || '').trim();
     if (!pdf) return; // skip empty rows
     if (!/^https?:\/\//i.test(pdf)) {
       errors.push('Row ' + (idx + 1) + ': invalid URL (must start with http/https)');
       return;
     }
-    items.push({ title: '', pdf_url: pdf, notes: notes });
+    const modeRadio = row.querySelector('.s-upload-mode:checked') || row.querySelector('input[value="individual"]');
+    const upload_mode = (modeRadio && modeRadio.value === 'collective') ? 'collective' : 'individual';
+    let subject_count = 1;
+    if (upload_mode === 'collective') {
+      subject_count = parseInt(row.querySelector('.s-subject-count')?.value || '0', 10);
+      if (!subject_count || subject_count < 2) {
+        errors.push('Row ' + (idx + 1) + ': collective PDF needs subject count ≥ 2');
+        return;
+      }
+      notes = (notes ? notes + ' · ' : '') + 'Collective: ' + subject_count + ' subjects';
+    }
+    items.push({
+      title: '',
+      pdf_url: pdf,
+      notes: notes,
+      upload_mode: upload_mode,
+      subject_count: subject_count,
+      mode: upload_mode
+    });
   });
   return { items, errors };
 }
@@ -2660,6 +2873,256 @@ async function submitAllPdfRows() {
 }
 
 
+
+
+/* ── My Contribution (volunteer / staff self view) ── */
+async function updateMyContribution() {
+  const panel = document.getElementById('panel-my-contribution');
+  if (!panel || !currentUser) return;
+  const uid = String(currentUser.user_id || '').toLowerCase();
+  const name = String(currentUser.full_name || '').toLowerCase();
+  // Ensure workflow data present
+  if (!workflowItems.length) {
+    try {
+      const data = await api('getWorkflowItems');
+      workflowItems = (data.items || data.workflow || []).map(it => ({
+        ...it,
+        stage: String(it.stage || 'soft_copy').toLowerCase().replace(/\s+/g, '_')
+      }));
+    } catch (e) { /* ignore */ }
+  }
+  const mine = (workflowItems || []).filter(it => {
+    const by = String(it.submitted_by || it.created_by || it.user_id || '').toLowerCase();
+    return by === uid || by === name || by.includes(uid);
+  });
+  const processed = (workflowItems || []).filter(it => {
+    const hist = it.history || [];
+    return hist.some(h => {
+      const who = String(h.by || h.user || '').toLowerCase();
+      return who === uid || who === name || who.includes(uid);
+    });
+  });
+  let collective = 0, subjects = 0;
+  mine.forEach(it => {
+    const mode = String(it.upload_mode || it.mode || '').toLowerCase();
+    const notes = String(it.notes || '');
+    const sc = parseInt(it.subject_count || 0, 10);
+    if (mode === 'collective' || /collective/i.test(notes)) {
+      collective++;
+      subjects += (sc > 1 ? sc : (parseInt((notes.match(/(\d+)\s*subjects?/i) || [])[1] || '1', 10)));
+    } else {
+      subjects += 1;
+    }
+  });
+  // Also count approved papers if metadata has submitter (best-effort)
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  set('contrib-submitted', mine.length);
+  set('contrib-processed', processed.length);
+  set('contrib-collective', collective);
+  set('contrib-subjects', subjects || mine.length);
+
+  const list = document.getElementById('contrib-list');
+  if (!list) return;
+  if (!mine.length && !processed.length) {
+    list.innerHTML = '<div style="color:var(--text3)">No workflow activity linked to your account yet. Soft Copy submissions and stage actions will appear here.</div>';
+    return;
+  }
+  const rows = mine.slice(0, 12).map(it => {
+    const mode = String(it.upload_mode || it.mode || '').toLowerCase() === 'collective' ? 'collective' : 'individual';
+    const when = it.submitted_at ? new Date(it.submitted_at).toLocaleString() : (it.updated_at ? new Date(it.updated_at).toLocaleString() : '—');
+    const sc = it.subject_count ? (' · ' + it.subject_count + ' subjects') : '';
+    return '<div style="padding:8px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">' +
+      '<div><strong>' + escapeHTML(it.title || '(pending title)') + '</strong>' +
+      ' <span class="badge badge-mode-' + mode + '">' + mode + '</span>' +
+      '<div style="font-size:0.75rem;color:var(--text3)">' + escapeHTML(STAGE_LABELS[it.stage] || it.stage || '') + sc + '</div></div>' +
+      '<div style="font-size:0.78rem;color:var(--text3)">' + escapeHTML(when) + '</div></div>';
+  }).join('');
+  list.innerHTML = rows || '<div style="color:var(--text3)">Activity recorded in processing history only.</div>';
+}
+
+/* ── Admin / Principal landscape PDF reports ── */
+function canAccessReports() {
+  const role = String(currentUser?.role || '').toLowerCase();
+  return role === 'admin' || role === 'principal';
+}
+
+async function loadReportSourceData() {
+  if (!canAccessReports()) return;
+  const snap = document.getElementById('report-snapshot');
+  if (snap) snap.innerHTML = 'Loading papers &amp; workflow…';
+  try {
+    if (!allPapers.length) {
+      const papersData = await api('getPapers');
+      allPapers = (papersData.papers || []).map(p => ({ ...p, type: paperTypeOf(p) }));
+    }
+    try {
+      const data = await api('getWorkflowItems');
+      workflowItems = (data.items || data.workflow || []).map(it => ({
+        ...it,
+        stage: String(it.stage || 'soft_copy').toLowerCase().replace(/\s+/g, '_')
+      }));
+    } catch (e) {}
+    renderReportSnapshot();
+  } catch (err) {
+    if (snap) snap.innerHTML = '<span style="color:var(--danger)">' + escapeHTML(err.message) + '</span>';
+  }
+}
+
+function buildReportModel() {
+  const type = document.getElementById('rpt-type')?.value || 'volunteer';
+  const scope = document.getElementById('rpt-scope')?.value || 'all';
+  const focus = (document.getElementById('rpt-volunteer')?.value || '').trim().toLowerCase();
+  const papers = allPapers.slice();
+  let items = (workflowItems || []).slice();
+  if (scope !== 'all') {
+    items = items.filter(it => {
+      const courses = it.course || [];
+      return !courses.length || courses.includes(scope);
+    });
+  }
+  if (focus) {
+    items = items.filter(it => {
+      const by = String(it.submitted_by || '').toLowerCase();
+      const title = String(it.title || '').toLowerCase();
+      return by.includes(focus) || title.includes(focus);
+    });
+  }
+  // Aggregate by submitter
+  const byUser = {};
+  items.forEach(it => {
+    const key = it.submitted_by || 'unknown';
+    if (!byUser[key]) byUser[key] = { user: key, total: 0, collective: 0, individual: 0, subjects: 0, stages: {}, rows: [] };
+    const u = byUser[key];
+    u.total++;
+    const mode = String(it.upload_mode || it.mode || '').toLowerCase();
+    const notes = String(it.notes || '');
+    const isCol = mode === 'collective' || /collective/i.test(notes);
+    if (isCol) {
+      u.collective++;
+      const sc = parseInt(it.subject_count || 0, 10) || parseInt((notes.match(/(\d+)\s*subjects?/i) || [])[1] || '2', 10);
+      u.subjects += sc;
+    } else {
+      u.individual++;
+      u.subjects += 1;
+    }
+    const st = it.stage || 'soft_copy';
+    u.stages[st] = (u.stages[st] || 0) + 1;
+    u.rows.push(it);
+  });
+  return {
+    type, scope, focus,
+    generated_at: new Date().toISOString(),
+    generated_by: currentUser?.full_name || currentUser?.user_id || '',
+    role: currentUser?.role || '',
+    paper_totals: {
+      total: papers.length,
+      with_pdf: papers.filter(p => p.pdf_url).length,
+      by_type: {
+        regular: papers.filter(p => paperTypeOf(p) === 'regular').length,
+        midterm: papers.filter(p => paperTypeOf(p) === 'midterm').length,
+        supplementary: papers.filter(p => paperTypeOf(p) === 'supplementary').length
+      }
+    },
+    workflow_total: items.length,
+    by_user: Object.values(byUser).sort((a, b) => b.total - a.total),
+    items
+  };
+}
+
+function renderReportSnapshot() {
+  const model = buildReportModel();
+  const snap = document.getElementById('report-snapshot');
+  if (!snap) return;
+  const top = model.by_user.slice(0, 8).map(u =>
+    '<tr><td><strong>' + escapeHTML(u.user) + '</strong></td><td>' + u.total + '</td><td>' + u.individual + '</td><td>' + u.collective + '</td><td>' + u.subjects + '</td></tr>'
+  ).join('') || '<tr><td colspan="5" style="color:var(--text3)">No workflow submissions yet</td></tr>';
+  snap.innerHTML =
+    '<div style="margin-bottom:10px">Papers published: <strong>' + model.paper_totals.total + '</strong> · With PDF: <strong>' + model.paper_totals.with_pdf + '</strong> · Workflow items in scope: <strong>' + model.workflow_total + '</strong></div>' +
+    '<div class="table-wrap"><table><thead><tr><th>Volunteer / User</th><th>Submitted</th><th>Individual</th><th>Collective</th><th>Subjects</th></tr></thead><tbody>' + top + '</tbody></table></div>';
+}
+
+function reportHtmlDocument(model, forPrint) {
+  const scopeLabel = model.scope === 'all' ? 'All colleges' : (COURSE_LABELS[model.scope] || model.scope);
+  const titleMap = {
+    volunteer: 'Volunteer Performance Report',
+    college: 'College / Overall Summary Report',
+    submissions: 'PDF Submissions Log'
+  };
+  const title = titleMap[model.type] || 'Performance Report';
+  const userRows = model.by_user.map((u, i) =>
+    '<tr><td>' + (i + 1) + '</td><td>' + escapeHTML(u.user) + '</td><td>' + u.total + '</td><td>' + u.individual + '</td><td>' + u.collective + '</td><td>' + u.subjects + '</td><td>' +
+    escapeHTML(Object.entries(u.stages).map(([k, v]) => (STAGE_LABELS[k] || k) + ':' + v).join(', ')) + '</td></tr>'
+  ).join('') || '<tr><td colspan="7">No data</td></tr>';
+  const logRows = model.items.slice(0, 200).map(it => {
+    const mode = String(it.upload_mode || it.mode || '').toLowerCase() === 'collective' ? 'Collective' : 'Individual';
+    const when = it.submitted_at ? new Date(it.submitted_at).toLocaleString() : (it.updated_at ? new Date(it.updated_at).toLocaleString() : '—');
+    const sc = it.subject_count || '';
+    return '<tr><td>' + escapeHTML(String(it.id || '').slice(0, 10)) + '</td><td>' + escapeHTML(it.title || '(untitled)') + '</td><td>' + escapeHTML(it.submitted_by || '—') +
+      '</td><td>' + mode + '</td><td>' + escapeHTML(String(sc)) + '</td><td>' + escapeHTML(STAGE_LABELS[it.stage] || it.stage || '') +
+      '</td><td>' + escapeHTML(when) + '</td></tr>';
+  }).join('') || '<tr><td colspan="7">No submissions</td></tr>';
+  return '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>' + escapeHTML(title) + '</title>' +
+    '<style>' +
+    '@page{size:A4 landscape;margin:12mm}' +
+    'body{font-family:Segoe UI,system-ui,sans-serif;color:#1e1b4b;font-size:11px;margin:0;padding:16px}' +
+    'h1{font-size:18px;margin:0 0 4px}h2{font-size:13px;margin:16px 0 8px;color:#5b21b6}' +
+    '.meta{color:#47436e;margin-bottom:12px;font-size:10px}' +
+    'table{width:100%;border-collapse:collapse}th,td{border:1px solid #ddd6fe;padding:5px 7px;text-align:left}' +
+    'th{background:#ede9fe;font-size:10px;text-transform:uppercase;letter-spacing:.4px}' +
+    '.cards{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 14px}' +
+    '.card{border:1px solid #ddd6fe;border-radius:8px;padding:8px 12px;min-width:110px}' +
+    '.card b{display:block;font-size:16px;color:#6d28d9}' +
+    '.foot{margin-top:14px;font-size:9px;color:#7c76a3;border-top:1px solid #ddd6fe;padding-top:8px}' +
+    '</style></head><body>' +
+    '<h1>K.K. Wagh Agri &amp; Allied · Staff Portal</h1>' +
+    '<div style="font-size:14px;font-weight:700">' + escapeHTML(title) + '</div>' +
+    '<div class="meta">Generated ' + escapeHTML(new Date(model.generated_at).toLocaleString()) +
+    ' · By ' + escapeHTML(model.generated_by) + ' (' + escapeHTML(model.role) + ')' +
+    ' · Scope: ' + escapeHTML(scopeLabel) +
+    (model.focus ? ' · Focus: ' + escapeHTML(model.focus) : '') + '</div>' +
+    '<div class="cards">' +
+    '<div class="card"><b>' + model.paper_totals.total + '</b>Published papers</div>' +
+    '<div class="card"><b>' + model.paper_totals.with_pdf + '</b>With PDF</div>' +
+    '<div class="card"><b>' + model.workflow_total + '</b>Workflow items</div>' +
+    '<div class="card"><b>' + model.paper_totals.by_type.regular + '</b>Regular</div>' +
+    '<div class="card"><b>' + model.paper_totals.by_type.midterm + '</b>Mid Term</div>' +
+    '<div class="card"><b>' + model.paper_totals.by_type.supplementary + '</b>Supplementary</div>' +
+    '</div>' +
+    '<h2>Volunteer contribution summary</h2>' +
+    '<table><thead><tr><th>#</th><th>User</th><th>Total</th><th>Individual</th><th>Collective</th><th>Subjects</th><th>Stage mix</th></tr></thead><tbody>' +
+    userRows + '</tbody></table>' +
+    '<h2>Submission log (major detail)</h2>' +
+    '<table><thead><tr><th>ID</th><th>Title</th><th>Submitted by</th><th>Mode</th><th>Subjects</th><th>Stage</th><th>When</th></tr></thead><tbody>' +
+    logRows + '</tbody></table>' +
+    '<div class="foot">KKW Staff Portal · Landscape performance report · Individual = single-subject PDF · Collective = merged multi-subject PDF with subject count for college tracking.</div>' +
+    (forPrint ? '<script>window.onload=function(){window.print();}<\/script>' : '') +
+    '</body></html>';
+}
+
+function openReportWindow(printAfter) {
+  if (!canAccessReports()) {
+    showToast('Reports restricted to Admin / Principal', 'error');
+    return;
+  }
+  const model = buildReportModel();
+  const html = reportHtmlDocument(model, !!printAfter);
+  const w = window.open('', '_blank');
+  if (!w) {
+    showToast('Pop-up blocked — allow pop-ups to download the PDF report', 'error');
+    return;
+  }
+  w.document.open();
+  w.document.write(html);
+  w.document.close();
+  if (printAfter) showToast('Use Print → Save as PDF · set layout to Landscape');
+}
+
+function generatePerformanceReport() {
+  openReportWindow(true);
+}
+function previewPerformanceReport() {
+  openReportWindow(false);
+}
 
 (function init() {
   initBranchChips();
