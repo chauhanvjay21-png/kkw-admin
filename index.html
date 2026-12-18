@@ -747,6 +747,9 @@ tr:hover td{background:rgba(109,40,217,0.03)}
             <button type="button" class="btn-refresh" onclick="loadReportSourceData()"><i class="fa-solid fa-arrows-rotate"></i> Refresh data</button>
           </div>
           <p class="backup-hint" style="margin-top:12px">Report is built from papers + workflow items already loaded in this session (and refreshed on demand). Print dialog uses <strong>A4 landscape</strong> — choose “Save as PDF”.</p>
+          <div style="margin-top:12px">
+            <button type="button" class="btn-export" onclick="ensureColumnsOnServer(false)"><i class="fa-solid fa-table-columns"></i> Create / Fix Sheet Columns</button>
+          </div>
         </div>
         <div class="panel">
           <h3><i class="fa-solid fa-table" style="margin-right:6px"></i> Live snapshot</h3>
@@ -771,6 +774,12 @@ tr:hover td{background:rgba(109,40,217,0.03)}
             <button class="btn-export" onclick="exportPapers()"><i class="fa-solid fa-file-csv"></i> Export Current Tab CSV</button>
           </div>
           <p class="backup-hint">Tip: Export regularly after adding new papers. The JSON is human-readable and can be re-imported later.</p>
+          <div class="backup-actions" style="margin-top:14px">
+            <button type="button" class="btn-add" onclick="ensureColumnsOnServer(false)" title="Create upload_mode, subject_count, submitted_by, submitted_at on paper sheets">
+              <i class="fa-solid fa-table-columns"></i> Create / Fix Sheet Columns
+            </button>
+          </div>
+          <p class="backup-hint">If Individual/Collective data is missing, click above once. Adds columns on Papers, Mid Term, Supplementary &amp; Workflow without deleting existing data.</p>
         </div>
         <div class="panel backup-panel">
           <h3><i class="fa-solid fa-upload" style="margin-right:8px"></i> Import Backup (JSON)</h3>
@@ -1049,7 +1058,7 @@ tr:hover td{background:rgba(109,40,217,0.03)}
 <div class="toast" id="toast"></div>
 
 <script>
-const API_URL = 'https://script.google.com/macros/s/AKfycbyfByGexA05BjkRZKmtZfEb5ZjKJ9a70OLcTAwSGSyVWoWmgUqeJakPZDLz72r3e2slRA/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbxJJwVXWJzs71fSgdmtbuQ960IJYJqFRoCsRJmkeTZTamIkuXPmmBzCuAx-IN3BfyxoSA/exec';
 /* Set official college logo URL here (PNG/SVG). Leave empty for KKW badge fallback. */
 const LOGO_URL = 'https://agri.kkwagh.edu.in/assets/front_end/images/logo.png';
 
@@ -1447,6 +1456,10 @@ function enterApp() {
   applySubmitPageVisibility();
   showPage('dashboard');
   loadDashboard();
+  // Create missing sheet columns once (admin / principal / staff)
+  if (['admin', 'principal', 'staff'].includes(role)) {
+    ensureColumnsOnServer(true).catch(() => {});
+  }
   // Preload workflow badge
   if (role === 'volunteer' || role === 'admin' || role === 'staff' || role === 'principal') {
     loadWorkflow().then(() => updateMyContribution()).catch(() => {});
@@ -2906,6 +2919,26 @@ async function submitAllPdfRows() {
 
 
 
+
+
+/* ── Ensure sheet columns (upload_mode, subject_count, submitted_by, submitted_at) ── */
+async function ensureColumnsOnServer(silent) {
+  try {
+    const role = String(currentUser?.role || '').toLowerCase();
+    if (!['admin', 'principal', 'staff'].includes(role)) return null;
+    const data = await api('setupColumns', {});
+    if (!silent) {
+      const lines = (data.report || []).map(r =>
+        r.sheet + ': ' + (r.added && r.added.length ? ('added ' + r.added.join(', ')) : 'already OK')
+      );
+      showToast('Sheet columns ready · ' + lines.join(' · '));
+    }
+    return data;
+  } catch (err) {
+    if (!silent) showToast(err.message || 'Could not create columns', 'error');
+    return null;
+  }
+}
 
 /* ── My Contribution (all logins — from papers + workflow) ── */
 async function updateMyContribution() {
