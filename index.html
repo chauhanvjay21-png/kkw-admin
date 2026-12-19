@@ -710,7 +710,7 @@ tr:hover td{background:rgba(109,40,217,0.03)}
         <div class="page-header">
           <div>
             <h1><i class="fa-solid fa-file-pdf" style="margin-right:8px;opacity:.8"></i>Performance Reports</h1>
-            <p>Landscape PDF reports · volunteer &amp; college contribution · Admin &amp; Principal</p>
+            <p>Official landscape summary · counts &amp; contribution only · no paper lists · Admin &amp; Principal</p>
           </div>
         </div>
         <div class="panel">
@@ -719,15 +719,15 @@ tr:hover td{background:rgba(109,40,217,0.03)}
             <div class="form-group">
               <label>Report type</label>
               <select id="rpt-type" onchange="renderReportSnapshot()">
-                <option value="volunteer">Volunteer performance</option>
+                <option value="volunteer">Volunteer contribution</option>
                 <option value="college">College / overall summary</option>
-                <option value="submissions">PDF submissions log</option>
+                <option value="submissions">Upload mode summary</option>
               </select>
             </div>
             <div class="form-group">
               <label>Scope</label>
               <select id="rpt-scope" onchange="renderReportSnapshot()">
-                <option value="all">All colleges</option>
+                <option value="all">All six colleges</option>
                 <option value="bsc_hons_agri">B.Sc Agriculture</option>
                 <option value="bsc_hons_abm">B.Sc ABM</option>
                 <option value="bsc_hons_horti">B.Sc Horticulture</option>
@@ -746,7 +746,13 @@ tr:hover td{background:rgba(109,40,217,0.03)}
             <button type="button" class="btn-export" onclick="previewPerformanceReport()"><i class="fa-solid fa-eye"></i> Preview in browser</button>
             <button type="button" class="btn-refresh" onclick="loadReportSourceData()"><i class="fa-solid fa-arrows-rotate"></i> Refresh data</button>
           </div>
-          <p class="backup-hint" style="margin-top:12px">Report is built from papers + workflow items already loaded in this session (and refreshed on demand). Print dialog uses <strong>A4 landscape</strong> — choose “Save as PDF”.</p>
+          <p class="backup-hint" style="margin-top:12px">
+            Summary only — <strong>no individual PDF / course titles</strong> are listed. Charts show type, mode &amp; college counts.
+            <br><strong>All six colleges:</strong> six Principal signature placeholders (names from Users sheet) + Admin / Exam block.
+            <br><strong>Single college:</strong> Principal block shows that college name under the line.
+            <br><strong>Admin download:</strong> password prompt places a verified digital signature stamp.
+            Print → <strong>Save as PDF · A4 Landscape</strong>.
+          </p>
           <div style="margin-top:12px">
             <button type="button" class="btn-export" onclick="ensureColumnsOnServer(false)"><i class="fa-solid fa-table-columns"></i> Create / Fix Sheet Columns</button>
           </div>
@@ -1071,6 +1077,25 @@ const COURSE_LABELS = {
   btech_biotech: 'B.Tech Biotechnology',
   btech_food: 'B.Tech Food Technology'
 };
+/** Six colleges — order used in multi-signature reports */
+const COLLEGE_ORDER = [
+  'bsc_hons_agri',
+  'bsc_hons_abm',
+  'bsc_hons_horti',
+  'btech_agri_engg',
+  'btech_biotech',
+  'btech_food'
+];
+const COLLEGE_SHORT = {
+  bsc_hons_agri: 'Agriculture',
+  bsc_hons_abm: 'ABM',
+  bsc_hons_horti: 'Horticulture',
+  btech_agri_engg: 'Agril. Engg',
+  btech_biotech: 'Biotechnology',
+  btech_food: 'Food Tech'
+};
+/** Cached principals from Users sheet (college_code → full_name) */
+let principalMap = {};
 const TYPE_LABELS = {
   regular: 'Regular',
   midterm: 'Mid Term',
@@ -3101,7 +3126,7 @@ function canAccessReports() {
 async function loadReportSourceData() {
   if (!canAccessReports()) return;
   const snap = document.getElementById('report-snapshot');
-  if (snap) snap.innerHTML = 'Loading papers &amp; workflow…';
+  if (snap) snap.innerHTML = 'Loading papers, workflow &amp; principals…';
   try {
     const papersData = await api('getPapers');
     allPapers = (papersData.papers || []).map(p => ({ ...p, type: paperTypeOf(p) }));
@@ -3112,6 +3137,14 @@ async function loadReportSourceData() {
         stage: String(it.stage || 'soft_copy').toLowerCase().replace(/\s+/g, '_')
       }));
     } catch (e) {}
+    try {
+      const pr = await api('getPrincipals');
+      principalMap = {};
+      (pr.principals || []).forEach(p => {
+        const code = String(p.college_code || '').toLowerCase().trim();
+        if (code) principalMap[code] = p.full_name || p.user_id || '';
+      });
+    } catch (e) { /* principals optional */ }
     renderReportSnapshot();
   } catch (err) {
     if (snap) snap.innerHTML = '<span style="color:var(--danger)">' + escapeHTML(err.message) + '</span>';
@@ -3121,8 +3154,32 @@ async function loadReportSourceData() {
 function paperInCollegeScope(p, scope) {
   if (!scope || scope === 'all') return true;
   const courses = Array.isArray(p.course) ? p.course : String(p.course || '').split(',').map(c => c.trim().toLowerCase()).filter(Boolean);
-  if (!courses.length) return true; // unknown — keep in overall reports
+  if (!courses.length) return true;
   return courses.some(c => String(c).toLowerCase() === String(scope).toLowerCase());
+}
+
+function collegeStatsForPapers(papers) {
+  const stats = {};
+  COLLEGE_ORDER.forEach(code => {
+    stats[code] = { code, label: COURSE_LABELS[code] || code, short: COLLEGE_SHORT[code] || code, total: 0, with_pdf: 0, individual: 0, collective: 0, subjects: 0, regular: 0, midterm: 0, supplementary: 0 };
+  });
+  papers.forEach(p => {
+    const courses = Array.isArray(p.course) ? p.course : String(p.course || '').split(',').map(c => c.trim().toLowerCase()).filter(Boolean);
+    const targets = courses.length ? courses : ['unknown'];
+    targets.forEach(c => {
+      if (!stats[c]) return;
+      const s = stats[c];
+      s.total++;
+      if (p.pdf_url) s.with_pdf++;
+      const m = String(p.upload_mode || p.mode || 'individual').toLowerCase();
+      const sc = parseInt(p.subject_count, 10) || 1;
+      if (m === 'collective') { s.collective++; s.subjects += Math.max(sc, 2); }
+      else { s.individual++; s.subjects += 1; }
+      const t = paperTypeOf(p);
+      if (s[t] !== undefined) s[t]++;
+    });
+  });
+  return stats;
 }
 
 function buildReportModel() {
@@ -3146,7 +3203,7 @@ function buildReportModel() {
   const byUser = {};
   const bump = (key, it, fromPaper) => {
     const k = key || 'unknown';
-    if (!byUser[k]) byUser[k] = { user: k, total: 0, collective: 0, individual: 0, subjects: 0, stages: {}, rows: [] };
+    if (!byUser[k]) byUser[k] = { user: k, total: 0, collective: 0, individual: 0, subjects: 0, stages: {} };
     const u = byUser[k];
     u.total++;
     const mode = String(it.upload_mode || it.mode || '').toLowerCase();
@@ -3160,16 +3217,13 @@ function buildReportModel() {
       u.individual++;
       u.subjects += 1;
     }
-    if (fromPaper) {
-      u.stages['published'] = (u.stages['published'] || 0) + 1;
-    } else {
+    if (fromPaper) u.stages['published'] = (u.stages['published'] || 0) + 1;
+    else {
       const st = it.stage || 'soft_copy';
       u.stages[st] = (u.stages[st] || 0) + 1;
     }
-    u.rows.push(it);
   };
 
-  // Prefer published papers for volunteer stats; also include open workflow
   papers.forEach(p => bump(p.submitted_by || 'unknown', p, true));
   items.filter(it => it.stage !== 'approved').forEach(it => bump(it.submitted_by || 'unknown', it, false));
 
@@ -3196,10 +3250,12 @@ function buildReportModel() {
         supplementary: papers.filter(p => paperTypeOf(p) === 'supplementary').length
       }
     },
-    workflow_total: items.length,
+    workflow_total: items.filter(it => it.stage !== 'approved').length,
     by_user: Object.values(byUser).sort((a, b) => b.total - a.total),
-    items,
-    papers
+    by_college: collegeStatsForPapers(papers),
+    principal_map: Object.assign({}, principalMap),
+    /* signature block filled after password verify for admin */
+    digital_sign: null
   };
 }
 
@@ -3207,98 +3263,287 @@ function renderReportSnapshot() {
   const model = buildReportModel();
   const snap = document.getElementById('report-snapshot');
   if (!snap) return;
-  const top = model.by_user.slice(0, 10).map(u =>
+  const top = model.by_user.slice(0, 12).map(u =>
     '<tr><td><strong>' + escapeHTML(u.user) + '</strong></td><td>' + u.total + '</td><td>' + u.individual + '</td><td>' + u.collective + '</td><td>' + u.subjects + '</td></tr>'
   ).join('') || '<tr><td colspan="5" style="color:var(--text3)">No submissions in this scope yet</td></tr>';
+
+  let collegeRow = '';
+  if (model.scope === 'all') {
+    collegeRow = '<div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>College</th><th>PDFs</th><th>With file</th><th>Individual</th><th>Collective</th><th>Subjects</th></tr></thead><tbody>' +
+      COLLEGE_ORDER.map(code => {
+        const s = model.by_college[code] || {};
+        return '<tr><td>' + escapeHTML(s.short || code) + '</td><td>' + (s.total || 0) + '</td><td>' + (s.with_pdf || 0) + '</td><td>' + (s.individual || 0) + '</td><td>' + (s.collective || 0) + '</td><td>' + (s.subjects || 0) + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+
   snap.innerHTML =
-    '<div style="margin-bottom:10px">Published: <strong>' + model.paper_totals.total + '</strong> · Individual: <strong>' + model.paper_totals.individual +
+    '<div style="margin-bottom:10px">Published PDFs: <strong>' + model.paper_totals.total + '</strong> · With file: <strong>' + model.paper_totals.with_pdf +
+    '</strong> · Individual: <strong>' + model.paper_totals.individual +
     '</strong> · Collective: <strong>' + model.paper_totals.collective + '</strong> · Subjects covered: <strong>' + model.paper_totals.subjects_covered +
     '</strong> · Open workflow: <strong>' + model.workflow_total + '</strong></div>' +
-    '<div class="table-wrap"><table><thead><tr><th>Volunteer / User</th><th>Total</th><th>Individual</th><th>Collective</th><th>Subjects</th></tr></thead><tbody>' + top + '</tbody></table></div>';
+    '<div class="table-wrap"><table><thead><tr><th>Volunteer / User</th><th>Total</th><th>Individual</th><th>Collective</th><th>Subjects</th></tr></thead><tbody>' + top + '</tbody></table></div>' +
+    collegeRow;
+}
+
+/** Simple CSS bar chart (print-safe, no JS charts needed) */
+function reportBarChartHtml(labels, values, colors) {
+  const max = Math.max.apply(null, values.concat([1]));
+  const bars = labels.map((lab, i) => {
+    const v = values[i] || 0;
+    const pct = Math.round((v / max) * 100);
+    const col = (colors && colors[i]) || '#6d28d9';
+    return '<div class="bar-row"><div class="bar-lab">' + escapeHTML(String(lab)) + '</div>' +
+      '<div class="bar-track"><div class="bar-fill" style="width:' + pct + '%;background:' + col + '"></div></div>' +
+      '<div class="bar-val">' + v + '</div></div>';
+  }).join('');
+  return '<div class="bar-chart">' + bars + '</div>';
+}
+
+function reportSignatureBlocks(model) {
+  const pm = model.principal_map || {};
+  const digital = model.digital_sign;
+
+  // Multi-college: 6 principal placeholders + admin/exam row
+  if (model.scope === 'all') {
+    const six = COLLEGE_ORDER.map(code => {
+      const name = pm[code] || '';
+      const short = COLLEGE_SHORT[code] || code;
+      return '<div class="sign-box sign-box-sm">' +
+        '<div class="sign-space"></div>' +
+        '<div class="sign-line">Principal</div>' +
+        '<div class="sign-sub"><strong>' + escapeHTML(short) + '</strong></div>' +
+        (name ? '<div class="sign-name">' + escapeHTML(name) + '</div>' : '<div class="sign-name muted">Name as per records</div>') +
+        '</div>';
+    }).join('');
+
+    let adminBlock = '';
+    if (digital && digital.signed_by) {
+      adminBlock =
+        '<div class="sign-box">' +
+          '<div class="digital-stamp">DIGITALLY SIGNED</div>' +
+          '<div class="sign-space-sm"></div>' +
+          '<div class="sign-line">Admin / Controller</div>' +
+          '<div class="sign-sub">' + escapeHTML(digital.signed_by) + '</div>' +
+          '<div class="sign-name muted">' + escapeHTML(new Date(digital.signed_at || model.generated_at).toLocaleString()) + '</div>' +
+        '</div>';
+    } else {
+      adminBlock =
+        '<div class="sign-box">' +
+          '<div class="sign-space"></div>' +
+          '<div class="sign-line">Examination Section</div>' +
+          '<div class="sign-sub">Verified · PYQ / Materials cell</div>' +
+        '</div>';
+    }
+
+    return '<div class="sign-grid-6">' + six + '</div>' +
+      '<div class="sign-row sign-row-bottom">' +
+        adminBlock +
+        '<div class="sign-box"><div class="sign-space"></div><div class="sign-line">Prepared by</div><div class="sign-sub">' + escapeHTML(model.generated_by) + '</div></div>' +
+      '</div>';
+  }
+
+  // Single college
+  const code = model.scope;
+  const collegeName = COURSE_LABELS[code] || code;
+  const short = COLLEGE_SHORT[code] || collegeName;
+  const principalName = pm[code] || '';
+
+  let left =
+    '<div class="sign-box">' +
+      '<div class="sign-space"></div>' +
+      '<div class="sign-line">Principal</div>' +
+      '<div class="sign-sub"><strong>' + escapeHTML(short) + '</strong></div>' +
+      '<div class="sign-sub">' + escapeHTML(collegeName) + '</div>' +
+      (principalName ? '<div class="sign-name">' + escapeHTML(principalName) + '</div>' : '') +
+    '</div>';
+
+  let mid;
+  if (digital && digital.signed_by) {
+    mid =
+      '<div class="sign-box">' +
+        '<div class="digital-stamp">DIGITALLY SIGNED</div>' +
+        '<div class="sign-space-sm"></div>' +
+        '<div class="sign-line">Admin / Controller</div>' +
+        '<div class="sign-sub">' + escapeHTML(digital.signed_by) + '</div>' +
+        '<div class="sign-name muted">' + escapeHTML(new Date(digital.signed_at || model.generated_at).toLocaleString()) + '</div>' +
+      '</div>';
+  } else {
+    mid =
+      '<div class="sign-box">' +
+        '<div class="sign-space"></div>' +
+        '<div class="sign-line">Examination Section</div>' +
+        '<div class="sign-sub">Verified · PYQ / Materials cell</div>' +
+      '</div>';
+  }
+
+  const right =
+    '<div class="sign-box">' +
+      '<div class="sign-space"></div>' +
+      '<div class="sign-line">Prepared by</div>' +
+      '<div class="sign-sub">' + escapeHTML(model.generated_by) + '</div>' +
+    '</div>';
+
+  return '<div class="sign-row">' + left + mid + right + '</div>';
 }
 
 function reportHtmlDocument(model, forPrint) {
-  const scopeLabel = model.scope === 'all' ? 'All colleges' : (COURSE_LABELS[model.scope] || model.scope);
+  const scopeLabel = model.scope === 'all' ? 'All six colleges' : (COURSE_LABELS[model.scope] || model.scope);
   const titleMap = {
-    volunteer: 'Volunteer Performance Report',
-    college: 'College / Overall Summary Report',
-    submissions: 'PDF Submissions Log'
+    volunteer: 'Volunteer Contribution Summary',
+    college: 'College Performance Summary',
+    submissions: 'Upload & Contribution Summary'
   };
-  const title = titleMap[model.type] || 'Performance Report';
-  const userRows = model.by_user.map((u, i) =>
-    '<tr><td>' + (i + 1) + '</td><td>' + escapeHTML(u.user) + '</td><td>' + u.total + '</td><td>' + u.individual + '</td><td>' + u.collective + '</td><td>' + u.subjects + '</td><td>' +
-    escapeHTML(Object.entries(u.stages).map(([k, v]) => (STAGE_LABELS[k] || k) + ':' + v).join(', ')) + '</td></tr>'
-  ).join('') || '<tr><td colspan="7">No data</td></tr>';
+  const title = titleMap[model.type] || 'Official Performance Summary';
 
-  const logSource = (model.type === 'submissions' ? model.items : model.papers.concat(model.items.filter(it => it.stage !== 'approved'))).slice(0, 250);
-  const logRows = logSource.map(it => {
-    const mode = String(it.upload_mode || it.mode || '').toLowerCase() === 'collective' ? 'Collective' : 'Individual';
-    const when = it.submitted_at ? new Date(it.submitted_at).toLocaleString() : (it.updated_at ? new Date(it.updated_at).toLocaleString() : '—');
-    const sc = it.subject_count || (mode === 'Collective' ? '2+' : '1');
-    const stage = it.stage ? (STAGE_LABELS[it.stage] || it.stage) : (TYPE_LABELS[paperTypeOf(it)] || 'Published');
-    return '<tr><td>' + escapeHTML(String(it.id || '').slice(0, 12)) + '</td><td>' + escapeHTML(it.title || '(untitled)') + '</td><td>' + escapeHTML(it.submitted_by || '—') +
-      '</td><td>' + mode + '</td><td>' + escapeHTML(String(sc)) + '</td><td>' + escapeHTML(String(stage)) +
-      '</td><td>' + escapeHTML(when) + '</td></tr>';
-  }).join('') || '<tr><td colspan="7">No submissions</td></tr>';
+  // Contribution table only (no PDF title lists)
+  const userRows = model.by_user.map((u, i) =>
+    '<tr><td>' + (i + 1) + '</td><td>' + escapeHTML(u.user) + '</td><td class="num">' + u.total + '</td><td class="num">' + u.individual + '</td><td class="num">' + u.collective + '</td><td class="num">' + u.subjects + '</td></tr>'
+  ).join('') || '<tr><td colspan="6">No contribution data in this scope</td></tr>';
+
+  // College breakdown table (always useful; primary for "all")
+  const collegeRows = COLLEGE_ORDER.map(code => {
+    const s = (model.by_college && model.by_college[code]) || {};
+    return '<tr><td>' + escapeHTML(s.short || code) + '</td><td class="num">' + (s.total || 0) + '</td><td class="num">' + (s.with_pdf || 0) +
+      '</td><td class="num">' + (s.individual || 0) + '</td><td class="num">' + (s.collective || 0) +
+      '</td><td class="num">' + (s.subjects || 0) + '</td><td class="num">' + (s.regular || 0) +
+      '</td><td class="num">' + (s.midterm || 0) + '</td><td class="num">' + (s.supplementary || 0) + '</td></tr>';
+  }).join('');
+
+  // Graphical bars
+  const typeLabels = ['Regular', 'Mid Term', 'Supplementary'];
+  const typeVals = [
+    model.paper_totals.by_type.regular || 0,
+    model.paper_totals.by_type.midterm || 0,
+    model.paper_totals.by_type.supplementary || 0
+  ];
+  const modeLabels = ['Individual PDFs', 'Collective PDFs', 'Subjects covered'];
+  const modeVals = [
+    model.paper_totals.individual || 0,
+    model.paper_totals.collective || 0,
+    model.paper_totals.subjects_covered || 0
+  ];
+  const collegeLabels = COLLEGE_ORDER.map(c => COLLEGE_SHORT[c] || c);
+  const collegeVals = COLLEGE_ORDER.map(c => (model.by_college[c] && model.by_college[c].total) || 0);
+  const chartColors = ['#6d28d9', '#0ea5e9', '#d97706', '#059669', '#dc2626', '#8b5cf6'];
+
+  const chartsBlock =
+    '<div class="charts-row">' +
+      '<div class="chart-panel"><h3>Papers by type</h3>' + reportBarChartHtml(typeLabels, typeVals, ['#6d28d9', '#0ea5e9', '#d97706']) + '</div>' +
+      '<div class="chart-panel"><h3>Upload mode &amp; subjects</h3>' + reportBarChartHtml(modeLabels, modeVals, ['#059669', '#d97706', '#5b21b6']) + '</div>' +
+      (model.scope === 'all'
+        ? '<div class="chart-panel"><h3>PDFs by college</h3>' + reportBarChartHtml(collegeLabels, collegeVals, chartColors) + '</div>'
+        : '') +
+    '</div>';
+
+  const signHtml = reportSignatureBlocks(model);
 
   return '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>' + escapeHTML(title) + '</title>' +
     '<style>' +
-    '@page{size:A4 landscape;margin:12mm}' +
-    'body{font-family:Segoe UI,system-ui,sans-serif;color:#1e1b4b;font-size:11px;margin:0;padding:16px}' +
-    'h1{font-size:18px;margin:0 0 4px}h2{font-size:13px;margin:16px 0 8px;color:#5b21b6}' +
-    '.meta{color:#47436e;margin-bottom:12px;font-size:10px}' +
-    'table{width:100%;border-collapse:collapse}th,td{border:1px solid #ddd6fe;padding:5px 7px;text-align:left}' +
-    'th{background:#ede9fe;font-size:10px;text-transform:uppercase;letter-spacing:.4px}' +
-    '.cards{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 14px}' +
-    '.card{border:1px solid #ddd6fe;border-radius:8px;padding:8px 12px;min-width:100px}' +
-    '.card b{display:block;font-size:16px;color:#6d28d9}' +
-    '.sign-row{display:flex;justify-content:space-between;gap:40px;margin-top:36px;page-break-inside:avoid}' +
-    '.sign-box{flex:1;text-align:center;min-height:90px}' +
-    '.sign-line{border-top:1px solid #1e1b4b;margin:48px 24px 8px;padding-top:6px;font-size:11px;font-weight:700}' +
-    '.sign-sub{font-size:10px;color:#47436e}' +
-    '.foot{margin-top:14px;font-size:9px;color:#7c76a3;border-top:1px solid #ddd6fe;padding-top:8px}' +
+    '@page{size:A4 landscape;margin:10mm}' +
+    'body{font-family:Segoe UI,system-ui,sans-serif;color:#1e1b4b;font-size:11px;margin:0;padding:14px 16px}' +
+    'h1{font-size:17px;margin:0 0 2px;letter-spacing:-0.3px}' +
+    'h2{font-size:12px;margin:14px 0 6px;color:#5b21b6;border-bottom:1px solid #ede9fe;padding-bottom:3px}' +
+    'h3{font-size:11px;margin:0 0 8px;color:#3b0764}' +
+    '.meta{color:#47436e;margin-bottom:10px;font-size:9.5px}' +
+    'table{width:100%;border-collapse:collapse;margin-bottom:4px}' +
+    'th,td{border:1px solid #ddd6fe;padding:4px 7px;text-align:left}' +
+    'th{background:#ede9fe;font-size:9px;text-transform:uppercase;letter-spacing:.35px}' +
+    'td.num{text-align:center;font-weight:600}' +
+    '.cards{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 12px}' +
+    '.card{border:1px solid #ddd6fe;border-radius:8px;padding:7px 12px;min-width:88px;background:#faf8ff}' +
+    '.card b{display:block;font-size:15px;color:#6d28d9;line-height:1.2}' +
+    '.card span{font-size:9px;color:#47436e;font-weight:600;text-transform:uppercase;letter-spacing:.3px}' +
+    '.charts-row{display:flex;gap:12px;flex-wrap:wrap;margin:8px 0 12px}' +
+    '.chart-panel{flex:1;min-width:180px;border:1px solid #ede9fe;border-radius:8px;padding:10px 12px;background:#fff}' +
+    '.bar-chart{display:flex;flex-direction:column;gap:5px}' +
+    '.bar-row{display:flex;align-items:center;gap:6px}' +
+    '.bar-lab{width:90px;font-size:9px;color:#47436e;text-align:right;flex-shrink:0}' +
+    '.bar-track{flex:1;height:11px;background:#f1effa;border-radius:6px;overflow:hidden}' +
+    '.bar-fill{height:100%;border-radius:6px;min-width:2px}' +
+    '.bar-val{width:28px;font-size:10px;font-weight:700;color:#3b0764}' +
+    '.sign-row{display:flex;justify-content:space-between;gap:24px;margin-top:28px;page-break-inside:avoid}' +
+    '.sign-row-bottom{margin-top:18px}' +
+    '.sign-grid-6{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-top:28px;page-break-inside:avoid}' +
+    '.sign-box{flex:1;text-align:center;min-height:70px}' +
+    '.sign-box-sm{min-height:80px}' +
+    '.sign-space{height:42px}' +
+    '.sign-space-sm{height:18px}' +
+    '.sign-line{border-top:1px solid #1e1b4b;margin:0 8px 4px;padding-top:5px;font-size:10px;font-weight:700}' +
+    '.sign-sub{font-size:9px;color:#47436e;line-height:1.35}' +
+    '.sign-name{font-size:9.5px;font-weight:700;color:#1e1b4b;margin-top:2px}' +
+    '.sign-name.muted{font-weight:500;color:#7c76a3}' +
+    '.digital-stamp{display:inline-block;font-size:8px;font-weight:800;letter-spacing:1px;color:#059669;border:1.5px solid #059669;border-radius:4px;padding:2px 8px;margin-bottom:2px}' +
+    '.foot{margin-top:12px;font-size:8.5px;color:#7c76a3;border-top:1px solid #ddd6fe;padding-top:6px}' +
+    '@media print{.chart-panel{-webkit-print-color-adjust:exact;print-color-adjust:exact}.bar-fill{-webkit-print-color-adjust:exact;print-color-adjust:exact}.card{-webkit-print-color-adjust:exact;print-color-adjust:exact}}' +
     '</style></head><body>' +
     '<h1>K.K. Wagh Agriculture &amp; Allied Colleges</h1>' +
-    '<div style="font-size:14px;font-weight:700">' + escapeHTML(title) + '</div>' +
+    '<div style="font-size:13px;font-weight:700;color:#3b0764">' + escapeHTML(title) + '</div>' +
     '<div class="meta">Generated ' + escapeHTML(new Date(model.generated_at).toLocaleString()) +
     ' · By ' + escapeHTML(model.generated_by) + ' (' + escapeHTML(model.role) + ')' +
     ' · Scope: ' + escapeHTML(scopeLabel) +
     (model.focus ? ' · Focus: ' + escapeHTML(model.focus) : '') +
-    ' · Examination Section · Staff PYQ Portal</div>' +
+    ' · Examination Section · Official summary (counts only — no paper list)</div>' +
     '<div class="cards">' +
-    '<div class="card"><b>' + model.paper_totals.total + '</b>Published papers</div>' +
-    '<div class="card"><b>' + model.paper_totals.with_pdf + '</b>With PDF</div>' +
-    '<div class="card"><b>' + model.paper_totals.individual + '</b>Individual</div>' +
-    '<div class="card"><b>' + model.paper_totals.collective + '</b>Collective</div>' +
-    '<div class="card"><b>' + model.paper_totals.subjects_covered + '</b>Subjects covered</div>' +
-    '<div class="card"><b>' + model.paper_totals.by_type.regular + '</b>Regular</div>' +
-    '<div class="card"><b>' + model.paper_totals.by_type.midterm + '</b>Mid Term</div>' +
-    '<div class="card"><b>' + model.paper_totals.by_type.supplementary + '</b>Supplementary</div>' +
+    '<div class="card"><b>' + model.paper_totals.total + '</b><span>Published PDFs</span></div>' +
+    '<div class="card"><b>' + model.paper_totals.with_pdf + '</b><span>With file link</span></div>' +
+    '<div class="card"><b>' + model.paper_totals.individual + '</b><span>Individual</span></div>' +
+    '<div class="card"><b>' + model.paper_totals.collective + '</b><span>Collective</span></div>' +
+    '<div class="card"><b>' + model.paper_totals.subjects_covered + '</b><span>Subjects covered</span></div>' +
+    '<div class="card"><b>' + model.paper_totals.by_type.regular + '</b><span>Regular</span></div>' +
+    '<div class="card"><b>' + model.paper_totals.by_type.midterm + '</b><span>Mid Term</span></div>' +
+    '<div class="card"><b>' + model.paper_totals.by_type.supplementary + '</b><span>Supplementary</span></div>' +
+    '<div class="card"><b>' + model.workflow_total + '</b><span>Open workflow</span></div>' +
     '</div>' +
-    '<h2>Volunteer / staff contribution summary</h2>' +
-    '<table><thead><tr><th>#</th><th>User</th><th>Total</th><th>Individual</th><th>Collective</th><th>Subjects</th><th>Stage / status</th></tr></thead><tbody>' +
+    chartsBlock +
+    '<h2>Contribution by volunteer / staff</h2>' +
+    '<table><thead><tr><th>#</th><th>User</th><th>Total</th><th>Individual</th><th>Collective</th><th>Subjects</th></tr></thead><tbody>' +
     userRows + '</tbody></table>' +
-    '<h2>Submission log (who · when · mode)</h2>' +
-    '<table><thead><tr><th>ID</th><th>Title</th><th>Submitted by</th><th>Mode</th><th>Subjects</th><th>Stage / Type</th><th>Date &amp; time</th></tr></thead><tbody>' +
-    logRows + '</tbody></table>' +
-    '<div class="sign-row">' +
-      '<div class="sign-box"><div class="sign-line">Principal</div><div class="sign-sub">Signature &amp; seal · ' + escapeHTML(scopeLabel) + '</div></div>' +
-      '<div class="sign-box"><div class="sign-line">Examination Section</div><div class="sign-sub">Verified · PYQ / Materials cell</div></div>' +
-      '<div class="sign-box"><div class="sign-line">Prepared by</div><div class="sign-sub">' + escapeHTML(model.generated_by) + '</div></div>' +
-    '</div>' +
-    '<div class="foot">KKW Staff Portal · Landscape performance report · Individual = single-subject PDF · Collective = merged multi-subject PDF (subject count used for official material availability). ' +
-    'Data from Papers / Mid Term / Supplementary + Workflow. No separate submission sheet — submitter &amp; timestamp stored as columns on paper records.</div>' +
-    (forPrint ? '<script>window.onload=function(){setTimeout(function(){window.print();},400);}<\/script>' : '') +
+    (model.scope === 'all' || model.type === 'college'
+      ? '<h2>College-wise summary</h2>' +
+        '<table><thead><tr><th>College</th><th>PDFs</th><th>With file</th><th>Individual</th><th>Collective</th><th>Subjects</th><th>Regular</th><th>Mid Term</th><th>Supp.</th></tr></thead><tbody>' +
+        collegeRows + '</tbody></table>'
+      : '') +
+    signHtml +
+    '<div class="foot">KKW Staff Portal · Official landscape summary · Counts only (no individual paper titles listed). ' +
+    'Individual = single-subject PDF · Collective = merged multi-subject PDF. ' +
+    'Principal names loaded from Users sheet. ' +
+    (model.digital_sign ? 'Admin digital signature verified via password at export. ' : '') +
+    'Print → Save as PDF · Layout = Landscape A4.</div>' +
+    (forPrint ? '<script>window.onload=function(){setTimeout(function(){window.print();},350);}<\/script>' : '') +
     '</body></html>';
 }
 
-function openReportWindow(printAfter) {
+async function openReportWindow(printAfter) {
   if (!canAccessReports()) {
     showToast('Reports restricted to Admin / Principal', 'error');
     return;
   }
   try {
     const model = buildReportModel();
+
+    // Admin must enter password for digital signature on download
+    const role = String(currentUser?.role || '').toLowerCase();
+    if (role === 'admin' && printAfter) {
+      const pwd = window.prompt(
+        'Admin digital signature\n\nEnter your account password to place a verified digital signature on this official report.\n(Cancel to export without digital stamp.)'
+      );
+      if (pwd !== null && String(pwd).trim() !== '') {
+        try {
+          const res = await api('verifySignature', { password: pwd });
+          if (res && res.success) {
+            model.digital_sign = {
+              signed_by: res.signed_by || currentUser.full_name || currentUser.user_id,
+              signed_at: res.signed_at || new Date().toISOString(),
+              role: res.role || 'admin'
+            };
+            showToast('Digital signature verified');
+          }
+        } catch (sigErr) {
+          showToast(sigErr.message || 'Signature password incorrect — exporting without digital stamp', 'error');
+        }
+      }
+    }
+
     const html = reportHtmlDocument(model, !!printAfter);
     const w = window.open('', '_blank');
     if (!w) {
