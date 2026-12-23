@@ -3299,11 +3299,72 @@ function reportBarChartHtml(labels, values, colors) {
   return '<div class="bar-chart">' + bars + '</div>';
 }
 
+/** Adobe / Govt-style digital signature panel (password-verified admin only) */
+function buildDigitalSignaturePanel(digital, model) {
+  if (!digital || !digital.signed_by) return '';
+
+  const signedAt = new Date(digital.signed_at || model.generated_at || Date.now());
+  // Prefer server-issued valid_until; fallback 365 days from signing
+  const validUntil = digital.valid_until
+    ? new Date(digital.valid_until)
+    : new Date(signedAt.getTime() + 365 * 24 * 60 * 60 * 1000);
+  const now = new Date();
+  const isValid = now <= validUntil;
+  const dateStr = signedAt.toLocaleString('en-IN', {
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true
+  });
+  const validUntilStr = validUntil.toLocaleDateString('en-IN', {
+    year: 'numeric', month: '2-digit', day: '2-digit'
+  });
+  const signerName = escapeHTML(digital.signed_by);
+  const roleLabel = escapeHTML(String(digital.role || 'admin').toUpperCase());
+
+  if (isValid) {
+    return (
+      '<div class="dsig-panel dsig-valid">' +
+        '<div class="dsig-tick-wrap">' +
+          '<svg class="dsig-tick" viewBox="0 0 24 24" aria-hidden="true">' +
+            '<circle cx="12" cy="12" r="11" fill="#059669"/>' +
+            '<path d="M7 12.5l3.2 3.2L17 8.8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>' +
+          '</svg>' +
+        '</div>' +
+        '<div class="dsig-body">' +
+          '<div class="dsig-status">Signature valid</div>' +
+          '<div class="dsig-by">Digitally Signed by <strong>' + signerName + '</strong></div>' +
+          '<div class="dsig-meta">Date: ' + escapeHTML(dateStr) + '</div>' +
+          '<div class="dsig-meta dsig-role">' + roleLabel + '</div>' +
+          '<div class="dsig-meta dsig-valid-until">Valid until: ' + escapeHTML(validUntilStr) + '</div>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  // Expired / invalid appearance (red)
+  return (
+    '<div class="dsig-panel dsig-invalid">' +
+      '<div class="dsig-tick-wrap">' +
+        '<svg class="dsig-tick" viewBox="0 0 24 24" aria-hidden="true">' +
+          '<circle cx="12" cy="12" r="11" fill="#dc2626"/>' +
+          '<path d="M8 8l8 8M16 8l-8 8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>' +
+        '</svg>' +
+      '</div>' +
+      '<div class="dsig-body">' +
+        '<div class="dsig-status dsig-status-bad">Signature invalid / expired</div>' +
+        '<div class="dsig-by">Digitally Signed by <strong>' + signerName + '</strong></div>' +
+        '<div class="dsig-meta">Date: ' + escapeHTML(dateStr) + '</div>' +
+        '<div class="dsig-meta dsig-valid-until">Valid until: ' + escapeHTML(validUntilStr) + '</div>' +
+      '</div>' +
+    '</div>'
+  );
+}
+
 function reportSignatureBlocks(model) {
   const pm = model.principal_map || {};
   const digital = model.digital_sign;
+  const dsigHtml = buildDigitalSignaturePanel(digital, model);
 
-  // Multi-college: 6 principal placeholders + admin/exam row
+  // Multi-college: 6 principal placeholders + digital signature (no "Prepared by")
   if (model.scope === 'all') {
     const six = COLLEGE_ORDER.map(code => {
       const name = pm[code] || '';
@@ -3317,38 +3378,28 @@ function reportSignatureBlocks(model) {
     }).join('');
 
     let adminBlock = '';
-    if (digital && digital.signed_by) {
-      adminBlock =
-        '<div class="sign-box">' +
-          '<div class="digital-stamp">DIGITALLY SIGNED</div>' +
-          '<div class="sign-space-sm"></div>' +
-          '<div class="sign-line">Admin / Controller</div>' +
-          '<div class="sign-sub">' + escapeHTML(digital.signed_by) + '</div>' +
-          '<div class="sign-name muted">' + escapeHTML(new Date(digital.signed_at || model.generated_at).toLocaleString()) + '</div>' +
-        '</div>';
+    if (dsigHtml) {
+      adminBlock = dsigHtml;
     } else {
       adminBlock =
         '<div class="sign-box">' +
           '<div class="sign-space"></div>' +
           '<div class="sign-line">Examination Section</div>' +
-          '<div class="sign-sub">Verified · PYQ / Materials cell</div>' +
+          '<div class="sign-sub">Pending admin digital signature</div>' +
         '</div>';
     }
 
     return '<div class="sign-grid-6">' + six + '</div>' +
-      '<div class="sign-row sign-row-bottom">' +
-        adminBlock +
-        '<div class="sign-box"><div class="sign-space"></div><div class="sign-line">Prepared by</div><div class="sign-sub">' + escapeHTML(model.generated_by) + '</div></div>' +
-      '</div>';
+      '<div class="sign-row sign-row-bottom">' + adminBlock + '</div>';
   }
 
-  // Single college
+  // Single college — principal + digital signature only (Prepared by removed)
   const code = model.scope;
   const collegeName = COURSE_LABELS[code] || code;
   const short = COLLEGE_SHORT[code] || collegeName;
   const principalName = pm[code] || '';
 
-  let left =
+  const left =
     '<div class="sign-box">' +
       '<div class="sign-space"></div>' +
       '<div class="sign-line">Principal</div>' +
@@ -3358,32 +3409,18 @@ function reportSignatureBlocks(model) {
     '</div>';
 
   let mid;
-  if (digital && digital.signed_by) {
-    mid =
-      '<div class="sign-box">' +
-        '<div class="digital-stamp">DIGITALLY SIGNED</div>' +
-        '<div class="sign-space-sm"></div>' +
-        '<div class="sign-line">Admin / Controller</div>' +
-        '<div class="sign-sub">' + escapeHTML(digital.signed_by) + '</div>' +
-        '<div class="sign-name muted">' + escapeHTML(new Date(digital.signed_at || model.generated_at).toLocaleString()) + '</div>' +
-      '</div>';
+  if (dsigHtml) {
+    mid = dsigHtml;
   } else {
     mid =
       '<div class="sign-box">' +
         '<div class="sign-space"></div>' +
         '<div class="sign-line">Examination Section</div>' +
-        '<div class="sign-sub">Verified · PYQ / Materials cell</div>' +
+        '<div class="sign-sub">Pending admin digital signature</div>' +
       '</div>';
   }
 
-  const right =
-    '<div class="sign-box">' +
-      '<div class="sign-space"></div>' +
-      '<div class="sign-line">Prepared by</div>' +
-      '<div class="sign-sub">' + escapeHTML(model.generated_by) + '</div>' +
-    '</div>';
-
-  return '<div class="sign-row">' + left + mid + right + '</div>';
+  return '<div class="sign-row">' + left + mid + '</div>';
 }
 
 function reportHtmlDocument(model, forPrint) {
@@ -3461,8 +3498,8 @@ function reportHtmlDocument(model, forPrint) {
     '.bar-track{flex:1;height:11px;background:#f1effa;border-radius:6px;overflow:hidden}' +
     '.bar-fill{height:100%;border-radius:6px;min-width:2px}' +
     '.bar-val{width:28px;font-size:10px;font-weight:700;color:#3b0764}' +
-    '.sign-row{display:flex;justify-content:space-between;gap:24px;margin-top:28px;page-break-inside:avoid}' +
-    '.sign-row-bottom{margin-top:18px}' +
+    '.sign-row{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;margin-top:28px;page-break-inside:avoid}' +
+    '.sign-row-bottom{margin-top:18px;justify-content:flex-end}' +
     '.sign-grid-6{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-top:28px;page-break-inside:avoid}' +
     '.sign-box{flex:1;text-align:center;min-height:70px}' +
     '.sign-box-sm{min-height:80px}' +
@@ -3472,9 +3509,20 @@ function reportHtmlDocument(model, forPrint) {
     '.sign-sub{font-size:9px;color:#47436e;line-height:1.35}' +
     '.sign-name{font-size:9.5px;font-weight:700;color:#1e1b4b;margin-top:2px}' +
     '.sign-name.muted{font-weight:500;color:#7c76a3}' +
-    '.digital-stamp{display:inline-block;font-size:8px;font-weight:800;letter-spacing:1px;color:#059669;border:1.5px solid #059669;border-radius:4px;padding:2px 8px;margin-bottom:2px}' +
+    '.dsig-panel{display:flex;align-items:flex-start;gap:10px;border:1.5px solid #059669;border-radius:6px;padding:10px 14px;background:#f0fdf4;min-width:260px;max-width:340px;text-align:left;page-break-inside:avoid}' +
+    '.dsig-panel.dsig-invalid{border-color:#dc2626;background:#fef2f2}' +
+    '.dsig-tick-wrap{flex-shrink:0;line-height:0}' +
+    '.dsig-tick{width:28px;height:28px;display:block}' +
+    '.dsig-body{flex:1;min-width:0}' +
+    '.dsig-status{font-size:12px;font-weight:800;color:#059669;margin-bottom:3px;letter-spacing:0.2px}' +
+    '.dsig-status-bad{color:#dc2626}' +
+    '.dsig-by{font-size:10.5px;color:#1e1b4b;line-height:1.35;margin-bottom:2px}' +
+    '.dsig-by strong{font-weight:800}' +
+    '.dsig-meta{font-size:9.5px;color:#47436e;line-height:1.4}' +
+    '.dsig-role{font-weight:600;color:#3b0764;margin-top:1px}' +
+    '.dsig-valid-until{font-size:8.5px;color:#7c76a3;margin-top:2px}' +
     '.foot{margin-top:12px;font-size:8.5px;color:#7c76a3;border-top:1px solid #ddd6fe;padding-top:6px}' +
-    '@media print{.chart-panel{-webkit-print-color-adjust:exact;print-color-adjust:exact}.bar-fill{-webkit-print-color-adjust:exact;print-color-adjust:exact}.card{-webkit-print-color-adjust:exact;print-color-adjust:exact}}' +
+    '@media print{.chart-panel{-webkit-print-color-adjust:exact;print-color-adjust:exact}.bar-fill{-webkit-print-color-adjust:exact;print-color-adjust:exact}.card{-webkit-print-color-adjust:exact;print-color-adjust:exact}.dsig-panel{-webkit-print-color-adjust:exact;print-color-adjust:exact}}' +
     '</style></head><body>' +
     '<h1>K.K. Wagh Agriculture &amp; Allied Colleges</h1>' +
     '<div style="font-size:13px;font-weight:700;color:#3b0764">' + escapeHTML(title) + '</div>' +
@@ -3507,7 +3555,9 @@ function reportHtmlDocument(model, forPrint) {
     '<div class="foot">KKW Staff Portal · Official landscape summary · Counts only (no individual paper titles listed). ' +
     'Individual = single-subject PDF · Collective = merged multi-subject PDF. ' +
     'Principal names loaded from Users sheet. ' +
-    (model.digital_sign ? 'Admin digital signature verified via password at export. ' : '') +
+    (model.digital_sign
+      ? 'Document bears admin digital signature verified by account password at export (Adobe-style validity stamp). '
+      : 'No digital signature applied — admin password required for official stamp. ') +
     'Print → Save as PDF · Layout = Landscape A4.</div>' +
     (forPrint ? '<script>window.onload=function(){setTimeout(function(){window.print();},350);}<\/script>' : '') +
     '</body></html>';
@@ -3521,22 +3571,28 @@ async function openReportWindow(printAfter) {
   try {
     const model = buildReportModel();
 
-    // Admin must enter password for digital signature on download
+    // Admin-only digital signature (password-verified, Adobe-style stamp)
     const role = String(currentUser?.role || '').toLowerCase();
     if (role === 'admin' && printAfter) {
       const pwd = window.prompt(
-        'Admin digital signature\n\nEnter your account password to place a verified digital signature on this official report.\n(Cancel to export without digital stamp.)'
+        'Admin Digital Signature (password encrypted)\n\n' +
+        'Enter your ADMIN account password to place a verified digital signature on this official report.\n' +
+        'The stamp will show your name from Users records + date/time + validity.\n\n' +
+        '(Cancel to export WITHOUT digital stamp.)'
       );
       if (pwd !== null && String(pwd).trim() !== '') {
         try {
           const res = await api('verifySignature', { password: pwd });
           if (res && res.success) {
+            const signedAt = res.signed_at || new Date().toISOString();
             model.digital_sign = {
               signed_by: res.signed_by || currentUser.full_name || currentUser.user_id,
-              signed_at: res.signed_at || new Date().toISOString(),
-              role: res.role || 'admin'
+              signed_at: signedAt,
+              valid_until: res.valid_until || null,
+              role: res.role || 'admin',
+              user_id: res.user_id || currentUser.user_id
             };
-            showToast('Digital signature verified');
+            showToast('Digital signature verified — ' + (res.signed_by || 'Admin'));
           }
         } catch (sigErr) {
           showToast(sigErr.message || 'Signature password incorrect — exporting without digital stamp', 'error');
