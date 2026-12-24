@@ -866,6 +866,7 @@ tr:hover td{background:rgba(109,40,217,0.03)}
               <div class="form-group"><label>Role *</label>
                 <select id="u-role" required onchange="toggleVolunteerTypeField()">
                   <option value="principal">Principal</option>
+                  <option value="librarian">Librarian</option>
                   <option value="staff">Staff</option>
                   <option value="volunteer">Volunteer</option>
                 </select>
@@ -1456,7 +1457,7 @@ function enterApp() {
   }
   const navReports = document.getElementById('nav-reports');
   if (navReports) {
-    if (role === 'admin' || role === 'principal') navReports.classList.remove('hidden');
+    if (role === 'admin' || role === 'principal' || role === 'librarian') navReports.classList.remove('hidden');
     else navReports.classList.add('hidden');
   }
   if (canAccessBackup()) {
@@ -1538,14 +1539,24 @@ function showPage(page) {
     }
   }
   if (page === 'reports') {
-    if (!['admin','principal'].includes(String(currentUser?.role || '').toLowerCase())) {
-      showToast('Reports are restricted to Admin / Principal', 'error');
+    if (!['admin','principal','librarian'].includes(String(currentUser?.role || '').toLowerCase())) {
+      showToast('Reports are restricted to Admin / Principal / Librarian', 'error');
       showPage('dashboard');
       return;
     }
     const scopeEl = document.getElementById('rpt-scope');
-    if (scopeEl && currentUser.role === 'principal' && currentUser.college_code && currentUser.college_code !== 'all') {
-      scopeEl.value = currentUser.college_code;
+    // Principal & Librarian locked to their own college (unless college_code is all)
+    if (scopeEl) {
+      const r = String(currentUser.role || '').toLowerCase();
+      const locked = (r === 'principal' || r === 'librarian') && currentUser.college_code && currentUser.college_code !== 'all';
+      if (locked) {
+        scopeEl.value = currentUser.college_code;
+        scopeEl.disabled = true;
+        scopeEl.title = 'Scope locked to your college for ' + r;
+      } else {
+        scopeEl.disabled = false;
+        scopeEl.title = '';
+      }
     }
     loadReportSourceData();
   }
@@ -3120,7 +3131,7 @@ async function updateMyContribution() {
 /* ── Admin / Principal landscape PDF reports ── */
 function canAccessReports() {
   const role = String(currentUser?.role || '').toLowerCase();
-  return role === 'admin' || role === 'principal';
+  return role === 'admin' || role === 'principal' || role === 'librarian';
 }
 
 async function loadReportSourceData() {
@@ -3184,7 +3195,12 @@ function collegeStatsForPapers(papers) {
 
 function buildReportModel() {
   const type = document.getElementById('rpt-type')?.value || 'volunteer';
-  const scope = document.getElementById('rpt-scope')?.value || 'all';
+  let scope = document.getElementById('rpt-scope')?.value || 'all';
+  // Force college scope for principal / librarian (cannot report all colleges)
+  const r = String(currentUser?.role || '').toLowerCase();
+  if ((r === 'principal' || r === 'librarian') && currentUser.college_code && currentUser.college_code !== 'all') {
+    scope = String(currentUser.college_code).toLowerCase();
+  }
   const focus = (document.getElementById('rpt-volunteer')?.value || '').trim().toLowerCase();
 
   let papers = (allPapers || []).filter(p => paperInCollegeScope(p, scope));
@@ -3333,7 +3349,7 @@ function buildDigitalSignaturePanel(digital, model) {
           '<div class="dsig-status">Signature valid</div>' +
           '<div class="dsig-by">Digitally Signed by <strong>' + signerName + '</strong></div>' +
           '<div class="dsig-meta">Date: ' + escapeHTML(dateStr) + '</div>' +
-          '<div class="dsig-meta dsig-role">' + roleLabel + '</div>' +
+          '<div class="dsig-meta dsig-role">' + roleLabel + ' · Controller of Examinations</div>' +
           '<div class="dsig-meta dsig-valid-until">Valid until: ' + escapeHTML(validUntilStr) + '</div>' +
         '</div>' +
       '</div>'
@@ -3565,7 +3581,7 @@ function reportHtmlDocument(model, forPrint) {
 
 async function openReportWindow(printAfter) {
   if (!canAccessReports()) {
-    showToast('Reports restricted to Admin / Principal', 'error');
+    showToast('Reports restricted to Admin / Principal / Librarian', 'error');
     return;
   }
   try {
