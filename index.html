@@ -1036,10 +1036,19 @@ tr:hover td{background:rgba(109,40,217,0.03)}
         </div>
       </div>
       <div class="form-group">
-        <label>PDF URL (Google Drive share link or direct PDF link)</label>
-        <input type="url" id="p-pdf" placeholder="https://drive.google.com/file/d/.../view?usp=drivesdk" oninput="updatePdfPreview()">
-        <small style="color:var(--text3);font-size:0.74rem;display:block;margin-top:4px">Leave blank to mark as "Coming Soon"</small>
-        <div class="pdf-preview-box empty" id="pdf-preview">PDF preview will appear here once you paste a link</div>
+        <label>PDF — Direct upload or paste link</label>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+          <input type="file" id="paper-file" accept=".pdf,application/pdf" style="font-size:0.84rem;max-width:220px">
+          <button type="button" class="btn-sm btn-edit" id="btn-paper-upload" onclick="uploadPaperPdf()">
+            <i class="fa-solid fa-cloud-arrow-up"></i> Upload &amp; fill link
+          </button>
+          <span id="paper-upload-status" style="font-size:0.78rem;color:var(--text3)"></span>
+        </div>
+        <input type="url" id="p-pdf" placeholder="https://drive.google.com/file/d/.../view?usp=drivesdk  (or upload above)" oninput="updatePdfPreview()">
+        <small style="color:var(--text3);font-size:0.74rem;display:block;margin-top:4px">
+          Prefer direct upload · or paste an existing Drive link · leave blank for “Coming Soon”
+        </small>
+        <div class="pdf-preview-box empty" id="pdf-preview">PDF preview will appear here once you upload or paste a link</div>
       </div>
       <div class="modal-actions">
         <button type="button" class="btn-cancel" onclick="closePaperModal()"><i class="fa-solid fa-xmark"></i> Cancel</button>
@@ -1066,6 +1075,7 @@ tr:hover td{background:rgba(109,40,217,0.03)}
 
 <script>
 const API_URL = 'https://script.google.com/macros/s/AKfycbyiprxssAuV5NvuHF7Wq8yXdIi4wonhbhFIDdz_cGCfok-1BC-P75rxX7pxCd9UIpUaoA/exec';
+
 /* Set official college logo URL here (PNG/SVG). Leave empty for KKW badge fallback. */
 const LOGO_URL = 'https://agri.kkwagh.edu.in/assets/front_end/images/logo.png';
 
@@ -2774,6 +2784,121 @@ async function advanceWorkflowItem(action) {
 }
 
 
+/* ═══════════════════════════════════════════════════════════
+   Direct PDF Upload helpers (Apps Script — no service-account key)
+   ═══════════════════════════════════════════════════════════ */
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || '');
+      // strip data:application/pdf;base64, prefix if present
+      const b64 = result.indexOf(',') >= 0 ? result.split(',')[1] : result;
+      resolve(b64);
+    };
+    reader.onerror = () => reject(new Error('Could not read file'));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function uploadPdfDirect(file, notes = '') {
+  if (!currentUser || !currentUser.token) throw new Error('Not logged in — please sign in again');
+  if (!file) throw new Error('No file selected');
+  if (!file.name.toLowerCase().endsWith('.pdf')) throw new Error('Only PDF files are allowed');
+  // Keep under ~18 MB (base64 expands ~33 % and Apps Script has payload limits)
+  if (file.size > 18 * 1024 * 1024) {
+    throw new Error('File too large for direct upload (max ~18 MB). Compress the PDF or paste a Drive link instead.');
+  }
+
+  const b64 = await fileToBase64(file);
+  const data = await api('uploadPdf', {
+    file_base64: b64,
+    file_name: file.name,
+    notes: notes || ''
+  });
+  if (!data || !data.success || !data.pdf_url) {
+    throw new Error((data && (data.error || data.message)) || 'Upload failed');
+  }
+  return data; // { pdf_url, file_name, file_id, size }
+}
+
+function suggestTitleFromFilename(name) {
+  return String(name || '')
+    .replace(/\.pdf$/i, '')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Soft-Copy row: upload button handler */
+async function uploadRowPdf(btn) {
+  const row = btn.closest('.pdf-url-row');
+  if (!row) return;
+  const fileInput = row.querySelector('.s-file-input');
+  const status = row.querySelector('.s-upload-status');
+  const urlInput = row.querySelector('.s-pdf-url');
+  if (!fileInput || !fileInput.files || !fileInput.files.length) {
+    showToast('Choose a PDF file first', 'error');
+    return;
+  }
+  const file = fileInput.files[0];
+  btn.disabled = true;
+  if (status) status.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Uploading…';
+  try {
+    const data = await uploadPdfDirect(file);
+    if (urlInput) {
+      urlInput.value = data.pdf_url;
+      previewPdfRow(urlInput);
+    }
+    if (status) {
+      status.innerHTML = '<span style="color:var(--success)"><i class="fa-solid fa-circle-check"></i> ' +
+        escapeHTML(data.file_name || 'Uploaded') + '</span>';
+    }
+    showToast('PDF uploaded · link filled automatically');
+  } catch (err) {
+    if (status) status.textContent = '';
+    showToast(err.message || 'Upload failed', 'error');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+/** Paper modal: upload button handler */
+async function uploadPaperPdf() {
+  const fileInput = document.getElementById('paper-file');
+  const status = document.getElementById('paper-upload-status');
+  const urlInput = document.getElementById('p-pdf');
+  const titleInput = document.getElementById('p-title');
+  if (!fileInput || !fileInput.files || !fileInput.files.length) {
+    showToast('Select a PDF first', 'error');
+    return;
+  }
+  const file = fileInput.files[0];
+  const btn = document.getElementById('btn-paper-upload');
+  if (btn) btn.disabled = true;
+  if (status) status.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Uploading…';
+  try {
+    const data = await uploadPdfDirect(file);
+    if (urlInput) {
+      urlInput.value = data.pdf_url;
+      updatePdfPreview();
+    }
+    // Auto-suggest title only when the title field is still empty
+    if (titleInput && !titleInput.value.trim()) {
+      titleInput.value = suggestTitleFromFilename(data.file_name);
+    }
+    if (status) {
+      status.innerHTML = '<span style="color:var(--success)"><i class="fa-solid fa-circle-check"></i> Ready</span>';
+    }
+    showToast('PDF uploaded · link' + (titleInput && titleInput.value ? ' & title' : '') + ' filled');
+  } catch (err) {
+    if (status) status.textContent = '';
+    showToast(err.message || 'Upload failed', 'error');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
 /* ── Soft Copy: dynamic PDF URL rows (+ to add more) ── */
 let _pdfRowSeq = 0;
 function addPdfUrlRow(prefillUrl, prefillNotes, prefillMode, prefillSubjects) {
@@ -2789,8 +2914,15 @@ function addPdfUrlRow(prefillUrl, prefillNotes, prefillMode, prefillSubjects) {
   wrap.innerHTML =
     '<div style="display:flex;gap:8px;align-items:flex-start">' +
       '<div style="flex:1">' +
-        '<label style="display:block;font-size:0.72rem;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px">Google Drive PDF link *</label>' +
-        '<input type="url" class="s-pdf-url" placeholder="https://drive.google.com/file/d/.../view" value="' + escapeHTML(prefillUrl || '') + '" ' +
+        '<label style="display:block;font-size:0.72rem;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px">PDF — Direct upload or Drive link *</label>' +
+        '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">' +
+          '<input type="file" class="s-file-input" accept=".pdf,application/pdf" style="font-size:0.8rem;max-width:200px">' +
+          '<button type="button" class="btn-sm btn-edit s-upload-btn" onclick="uploadRowPdf(this)">' +
+            '<i class="fa-solid fa-cloud-arrow-up"></i> Upload PDF' +
+          '</button>' +
+          '<span class="s-upload-status" style="font-size:0.75rem;color:var(--text3)"></span>' +
+        '</div>' +
+        '<input type="url" class="s-pdf-url" placeholder="https://drive.google.com/file/d/.../view  (auto-filled after upload)" value="' + escapeHTML(prefillUrl || '') + '" ' +
           'style="width:100%;background:#fff;border:1.5px solid var(--border);border-radius:11px;padding:11px 14px;font-family:inherit;font-size:0.9rem" ' +
           'oninput="previewPdfRow(this)">' +
       '</div>' +
@@ -2819,7 +2951,7 @@ function addPdfUrlRow(prefillUrl, prefillNotes, prefillMode, prefillSubjects) {
       '<input type="text" class="s-pdf-notes" placeholder="e.g. page 2 slightly blurred · from Lab" value="' + escapeHTML(prefillNotes || '') + '" ' +
         'style="width:100%;background:#fff;border:1.5px solid var(--border);border-radius:11px;padding:10px 14px;font-family:inherit;font-size:0.88rem">' +
     '</div>' +
-    '<div class="pdf-preview-box empty s-pdf-preview" style="margin-top:10px;min-height:140px">Paste a Drive link to preview the PDF</div>';
+    '<div class="pdf-preview-box empty s-pdf-preview" style="margin-top:10px;min-height:140px">Upload a PDF or paste a Drive link to preview</div>';
   box.appendChild(wrap);
   if (prefillUrl) {
     const inp = wrap.querySelector('.s-pdf-url');
