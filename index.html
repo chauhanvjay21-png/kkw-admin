@@ -817,7 +817,7 @@ tr:hover td{background:rgba(109,40,217,0.03)}
         <div class="page-header">
           <div>
             <h1>Notices</h1>
-            <p>Admin, Principal, Librarian &amp; Staff · appear on student portal ticker + login page</p>
+            <p>Admin, Principal, Librarian &amp; Staff · choose Student portal, Staff portal, or Both</p>
           </div>
         </div>
         <div class="panel">
@@ -825,7 +825,14 @@ tr:hover td{background:rgba(109,40,217,0.03)}
           <form id="notice-form" onsubmit="return createNotice(event)">
             <div class="form-grid">
               <div class="form-group full"><label>Title *</label><input type="text" id="n-title" required placeholder="e.g. Exam timetable update"></div>
-              <div class="form-group full"><label>Message *</label><textarea id="n-message" required rows="4" placeholder="Write the announcement shown on the login page..."></textarea></div>
+              <div class="form-group full"><label>Message *</label><textarea id="n-message" required rows="4" placeholder="Write the announcement..."></textarea></div>
+              <div class="form-group"><label>Show on portal *</label>
+                <select id="n-audience">
+                  <option value="both">Both (Student + Staff)</option>
+                  <option value="student">Student portal only</option>
+                  <option value="staff">Staff portal only</option>
+                </select>
+              </div>
               <div class="form-group"><label>Priority</label>
                 <select id="n-priority">
                   <option value="normal">Normal</option>
@@ -834,7 +841,7 @@ tr:hover td{background:rgba(109,40,217,0.03)}
               </div>
               <div class="form-group"><label>Status</label>
                 <select id="n-active">
-                  <option value="true">Active (show on login)</option>
+                  <option value="true">Active (visible)</option>
                   <option value="false">Inactive (hidden)</option>
                 </select>
               </div>
@@ -849,8 +856,8 @@ tr:hover td{background:rgba(109,40,217,0.03)}
           </div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Title</th><th>Priority</th><th>Posted</th><th>By</th><th>Status</th><th>Action</th></tr></thead>
-              <tbody id="notices-tbody"><tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text3)">Loading...</td></tr></tbody>
+              <thead><tr><th>Title</th><th>Portal</th><th>Priority</th><th>Posted</th><th>By</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody id="notices-tbody"><tr><td colspan="7" style="text-align:center;padding:20px;color:var(--text3)">Loading...</td></tr></tbody>
             </table>
           </div>
         </div>
@@ -2452,35 +2459,44 @@ async function loadPublicNotices() {
 }
 
 /* ── Admin notice management ── */
+function audienceLabel(a) {
+  const v = String(a || 'both').toLowerCase();
+  if (v === 'student') return 'Student';
+  if (v === 'staff') return 'Staff';
+  return 'Both';
+}
 async function loadNoticesAdmin() {
   if (!canManageContent()) return;
   const tbody = document.getElementById('notices-tbody');
   if (!tbody) return;
-  tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text3)">Loading...</td></tr>';
+  tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:20px;color:var(--text3)">Loading...</td></tr>';
   try {
     const data = await api('listNotices');
     const notices = data.notices || [];
     if (!notices.length) {
-      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text3)">No notices yet. Publish one above.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:20px;color:var(--text3)">No notices yet. Publish one above.</td></tr>';
       return;
     }
     tbody.innerHTML = notices.map(n => {
       const active = !(n.active === false || n.active === 'FALSE' || String(n.active).toLowerCase() === 'false');
       const pri = (n.priority || 'normal').toLowerCase() === 'high' ? 'high' : 'normal';
       const when = n.posted_at ? new Date(n.posted_at).toLocaleString() : '—';
+      const aud = audienceLabel(n.audience || n.show_on);
+      const safeId = String(n.id || '').replace(/'/g, '');
       return '<tr>' +
         '<td><strong>' + escapeHTML(n.title) + '</strong><div style="font-size:0.78rem;color:var(--text3);margin-top:4px;max-width:320px">' + escapeHTML((n.message || '').slice(0, 120)) + ((n.message || '').length > 120 ? '…' : '') + '</div></td>' +
+        '<td><span class="badge badge-sem">' + escapeHTML(aud) + '</span></td>' +
         '<td><span class="badge badge-priority-' + pri + '">' + (pri === 'high' ? 'High' : 'Normal') + '</span></td>' +
         '<td style="font-size:0.8rem">' + escapeHTML(when) + '</td>' +
         '<td>' + escapeHTML(n.posted_by || '—') + '</td>' +
         '<td>' + (active ? '<span class="badge badge-ok">Active</span>' : '<span class="badge badge-soon">Hidden</span>') + '</td>' +
         '<td style="white-space:nowrap">' +
-        '<button class="btn-sm btn-edit" onclick="toggleNotice(\'' + escapeHTML(n.id) + '\')">' + (active ? 'Hide' : 'Show') + '</button> ' +
-        '<button class="btn-sm btn-del" onclick="deleteNotice(\'' + escapeHTML(n.id) + '\')">Delete</button>' +
+        '<button class="btn-sm btn-edit" onclick="toggleNotice(\'' + safeId + '\')">' + (active ? 'Hide' : 'Show') + '</button> ' +
+        '<button class="btn-sm btn-del" onclick="deleteNotice(\'' + safeId + '\')">Delete</button>' +
         '</td></tr>';
     }).join('');
   } catch (err) {
-    tbody.innerHTML = '<tr><td colspan="6" style="color:var(--danger)">' + escapeHTML(err.message) + '</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="7" style="color:var(--danger)">' + escapeHTML(err.message) + '</td></tr>';
   }
 }
 async function createNotice(e) {
@@ -2491,7 +2507,8 @@ async function createNotice(e) {
       title: document.getElementById('n-title').value.trim(),
       message: document.getElementById('n-message').value.trim(),
       priority: document.getElementById('n-priority').value,
-      active: document.getElementById('n-active').value === 'true'
+      active: document.getElementById('n-active').value === 'true',
+      audience: (document.getElementById('n-audience') && document.getElementById('n-audience').value) || 'both'
     });
     showToast('Notice published');
     document.getElementById('notice-form').reset();
@@ -2662,7 +2679,8 @@ async function editMember(id) {
     document.getElementById('m-college').value = m.college_code || '';
     document.getElementById('m-bio').value = m.bio || '';
     document.getElementById('m-order').value = m.display_order || 0;
-    document.getElementById('m-active').value = m.active ? 'true' : 'false';
+    const mActive = !(m.active === false || m.active === 'FALSE' || String(m.active).toLowerCase() === 'false');
+    document.getElementById('m-active').value = mActive ? 'true' : 'false';
     memberPhotoData = m.photo_base64 || '';
     document.getElementById('m-photo-base64').value = memberPhotoData;
     const box = document.getElementById('m-photo-preview');
@@ -2803,7 +2821,8 @@ async function editEvent(id) {
     document.getElementById('e-time').value = ev.event_time || '';
     document.getElementById('e-location').value = ev.location || '';
     document.getElementById('e-order').value = ev.display_order || 0;
-    document.getElementById('e-active').value = ev.active ? 'true' : 'false';
+    const eActive = !(ev.active === false || ev.active === 'FALSE' || String(ev.active).toLowerCase() === 'false');
+    document.getElementById('e-active').value = eActive ? 'true' : 'false';
     eventImagesData = Array.isArray(ev.images) ? ev.images.slice() : [];
     const box = document.getElementById('e-photos-preview');
     box.innerHTML = eventImagesData.map((src, i) =>
