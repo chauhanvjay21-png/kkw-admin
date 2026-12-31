@@ -8,8 +8,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="https://pharmacy.kkwagh.edu.in/assets/front_end/images/kkw.png">
   <link rel="icon" type="image/png" sizes="16x16" href="https://pharmacy.kkwagh.edu.in/assets/front_end/images/kkw.png">
   <link rel="apple-touch-icon" sizes="180x180" href="https://pharmacy.kkwagh.edu.in/assets/front_end/images/kkw.png">
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <link rel="manifest" href="/site.webmanifest">
+  <!-- favicon.svg / site.webmanifest optional — omit to avoid 404 noise on static hosts -->
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
@@ -2434,7 +2433,8 @@ async function loadPublicNotices() {
   const list = document.getElementById('login-notices-list');
   if (!wrap || !list) return;
   try {
-    const data = await api('getPublicNotices');
+    // Staff portal must request portal:'staff' so student-only notices stay hidden here
+    const data = await api('getPublicNotices', { portal: 'staff', audience: 'staff' });
     const notices = (data.notices || []).filter(n => n.active !== false && n.active !== 'FALSE' && String(n.active).toLowerCase() !== 'false');
     if (!notices.length) {
       wrap.classList.add('empty');
@@ -2634,9 +2634,10 @@ async function loadMembersAdmin() {
         '<td>' + (m.display_order || 0) + '</td>' +
         '<td>' + (active ? '<span class="badge badge-ok">Visible</span>' : '<span class="badge badge-soon">Hidden</span>') + '</td>' +
         '<td style="white-space:nowrap">' +
-        '<button class="btn-sm btn-edit" onclick="editMember(' + JSON.stringify(String(m.id)) + ')">Edit</button> ' +
-        '<button class="btn-sm btn-edit" onclick="toggleMember(' + JSON.stringify(String(m.id)) + ')">' + (active ? 'Hide' : 'Show') + '</button> ' +
-        '<button class="btn-sm btn-del" onclick="deleteMember(' + JSON.stringify(String(m.id)) + ')">Delete</button>' +
+        // Use single-quoted attributes so JSON.stringify double-quotes don't break HTML
+        "<button class=\"btn-sm btn-edit\" onclick='editMember(" + JSON.stringify(String(m.id)) + ")'>Edit</button> " +
+        "<button class=\"btn-sm btn-edit\" onclick='toggleMember(" + JSON.stringify(String(m.id)) + ")'>" + (active ? 'Hide' : 'Show') + "</button> " +
+        "<button class=\"btn-sm btn-del\" onclick='deleteMember(" + JSON.stringify(String(m.id)) + ")'>Delete</button>" +
         '</td></tr>';
     }).join('');
   } catch (err) {
@@ -2766,9 +2767,9 @@ async function loadEventsAdmin() {
         '<td>' + nImg + '</td>' +
         '<td>' + (active ? '<span class="badge badge-ok">Visible</span>' : '<span class="badge badge-soon">Hidden</span>') + '</td>' +
         '<td style="white-space:nowrap">' +
-        '<button class="btn-sm btn-edit" onclick="editEvent(' + JSON.stringify(String(ev.id)) + ')">Edit</button> ' +
-        '<button class="btn-sm btn-edit" onclick="toggleEvent(' + JSON.stringify(String(ev.id)) + ')">' + (active ? 'Hide' : 'Show') + '</button> ' +
-        '<button class="btn-sm btn-del" onclick="deleteEvent(' + JSON.stringify(String(ev.id)) + ')">Delete</button>' +
+        "<button class=\"btn-sm btn-edit\" onclick='editEvent(" + JSON.stringify(String(ev.id)) + ")'>Edit</button> " +
+        "<button class=\"btn-sm btn-edit\" onclick='toggleEvent(" + JSON.stringify(String(ev.id)) + ")'>" + (active ? 'Hide' : 'Show') + "</button> " +
+        "<button class=\"btn-sm btn-del\" onclick='deleteEvent(" + JSON.stringify(String(ev.id)) + ")'>Delete</button>" +
         '</td></tr>';
     }).join('');
   } catch (err) {
