@@ -2605,8 +2605,9 @@ async function loadMembersAdmin() {
       return;
     }
     tbody.innerHTML = members.map(m => {
-      const photo = (m.photo_base64 || '').indexOf('data:image/') === 0
-        ? '<img src="' + m.photo_base64 + '" alt="" style="width:42px;height:42px;border-radius:50%;object-fit:cover">'
+      const ph = (m.photo_base64 || '');
+      const photo = (ph.indexOf('data:image/') === 0 || /^https?:\/\//i.test(ph))
+        ? '<img src="' + ph + '" alt="" style="width:42px;height:42px;border-radius:50%;object-fit:cover">'
         : '—';
       const active = m.active !== false && String(m.active).toLowerCase() !== 'false';
       return '<tr>' +
@@ -2759,24 +2760,34 @@ async function loadEventsAdmin() {
 async function saveEvent(e) {
   e.preventDefault();
   if (!canManageContent()) { showToast('Not permitted', 'error'); return false; }
+  const idVal = document.getElementById('e-id').value.trim();
+  const titleVal = document.getElementById('e-title').value.trim();
+  if (!titleVal) { showToast('Title is required', 'error'); return false; }
   const payload = {
-    id: document.getElementById('e-id').value.trim(),
-    title: document.getElementById('e-title').value.trim(),
+    id: idVal,
+    title: titleVal,
     description: document.getElementById('e-description').value.trim(),
     event_date: document.getElementById('e-date').value.trim(),
     event_time: document.getElementById('e-time').value.trim(),
     location: document.getElementById('e-location').value.trim(),
     display_order: parseInt(document.getElementById('e-order').value, 10) || 0,
     active: document.getElementById('e-active').value === 'true',
+    // Always send current list (URLs and/or new data: images). Empty on edit = keep server-side photos.
     images: eventImagesData.slice()
   };
+  const btn = e.submitter || document.querySelector('#event-form button[type="submit"]');
+  if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
   try {
-    await api('saveEvent', payload);
-    showToast(payload.id ? 'Event updated' : 'Event created');
+    const res = await api('saveEvent', payload);
+    // Prefer server-returned Drive URLs for next edit
+    if (res && Array.isArray(res.images)) eventImagesData = res.images.slice();
+    showToast(idVal ? 'Event updated' : 'Event created');
     resetEventForm();
     loadEventsAdmin();
   } catch (err) {
     showToast(err.message || 'Save failed', 'error');
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-save"></i> Save Event'; }
   }
   return false;
 }
