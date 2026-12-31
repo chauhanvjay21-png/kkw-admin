@@ -506,6 +506,8 @@ tr:hover td{background:rgba(109,40,217,0.03)}
       <div class="side-item" data-page="papers" onclick="showPage('papers')"><span class="icon"><i class="fa-solid fa-file-lines"></i></span> Manage Papers</div>
       <div class="side-item hidden" data-page="backup" id="nav-backup" onclick="showPage('backup')"><span class="icon"><i class="fa-solid fa-database"></i></span> Backup &amp; Import</div>
       <div class="side-item hidden" data-page="notices" id="nav-notices" onclick="showPage('notices')"><span class="icon"><i class="fa-solid fa-bullhorn"></i></span> Notices</div>
+      <div class="side-item hidden" data-page="members" id="nav-members" onclick="showPage('members')"><span class="icon"><i class="fa-solid fa-id-badge"></i></span> Our Members</div>
+      <div class="side-item hidden" data-page="events" id="nav-events" onclick="showPage('events')"><span class="icon"><i class="fa-solid fa-calendar-days"></i></span> Campus Events</div>
       <div class="side-item hidden" data-page="users" id="nav-users" onclick="showPage('users')"><span class="icon"><i class="fa-solid fa-users"></i></span> User Management</div>
       <div class="side-item hidden" data-page="reports" id="nav-reports" onclick="showPage('reports')"><span class="icon"><i class="fa-solid fa-file-pdf"></i></span> Reports</div>
     </aside>
@@ -815,7 +817,7 @@ tr:hover td{background:rgba(109,40,217,0.03)}
         <div class="page-header">
           <div>
             <h1>Notices</h1>
-            <p>Admin only · announcements appear on the login page for everyone</p>
+            <p>Admin, Principal, Librarian &amp; Staff · appear on student portal ticker + login page</p>
           </div>
         </div>
         <div class="panel">
@@ -849,6 +851,113 @@ tr:hover td{background:rgba(109,40,217,0.03)}
             <table>
               <thead><tr><th>Title</th><th>Priority</th><th>Posted</th><th>By</th><th>Status</th><th>Action</th></tr></thead>
               <tbody id="notices-tbody"><tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text3)">Loading...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+
+      <section id="page-members" class="page hidden">
+        <div class="page-header">
+          <div>
+            <h1>Our Members</h1>
+            <p>Passport photo + profile shown on the student portal “Our Members” tab</p>
+          </div>
+        </div>
+        <div class="panel">
+          <h3><i class="fa-solid fa-user-plus" style="margin-right:6px"></i> Add / Edit Member</h3>
+          <form id="member-form" onsubmit="return saveMember(event)">
+            <input type="hidden" id="m-id" value="">
+            <div class="form-grid">
+              <div class="form-group"><label>Full Name *</label><input type="text" id="m-name" required placeholder="e.g. Dr. A. Sharma"></div>
+              <div class="form-group"><label>Role / Title</label><input type="text" id="m-role" placeholder="e.g. Principal, Faculty, Coordinator"></div>
+              <div class="form-group"><label>Designation</label><input type="text" id="m-designation" placeholder="e.g. HOD Agronomy"></div>
+              <div class="form-group"><label>College / Branch</label>
+                <select id="m-college">
+                  <option value="">—</option>
+                  <option value="all">All Colleges</option>
+                  <option value="bsc_hons_agri">B.Sc Agriculture</option>
+                  <option value="bsc_hons_abm">B.Sc ABM</option>
+                  <option value="bsc_hons_horti">B.Sc Horticulture</option>
+                  <option value="btech_agri_engg">B.Tech Agril. Engg</option>
+                  <option value="btech_biotech">B.Tech Biotechnology</option>
+                  <option value="btech_food">B.Tech Food Technology</option>
+                </select>
+              </div>
+              <div class="form-group"><label>Display order</label><input type="number" id="m-order" value="0" min="0" step="1"></div>
+              <div class="form-group"><label>Status</label>
+                <select id="m-active"><option value="true">Visible</option><option value="false">Hidden</option></select>
+              </div>
+              <div class="form-group full"><label>Short bio</label><textarea id="m-bio" rows="2" placeholder="Optional short introduction"></textarea></div>
+              <div class="form-group full">
+                <label>Passport photo (JPEG/PNG · auto-compressed to JSON)</label>
+                <input type="file" id="m-photo-file" accept="image/jpeg,image/png,image/webp" onchange="previewMemberPhoto(this)">
+                <input type="hidden" id="m-photo-base64" value="">
+                <div id="m-photo-preview" style="margin-top:10px;display:flex;align-items:center;gap:12px">
+                  <span style="font-size:0.8rem;color:var(--text3)">No photo selected</span>
+                </div>
+                <small style="color:var(--text3);font-size:0.74rem;display:block;margin-top:6px">Use a clear passport-size photo. Image is resized client-side and stored as base64 JSON for the student portal.</small>
+              </div>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+              <button type="submit" class="btn-primary" style="width:auto;padding:11px 24px"><i class="fa-solid fa-save"></i> Save Member</button>
+              <button type="button" class="btn-cancel" onclick="resetMemberForm()">Clear form</button>
+            </div>
+          </form>
+        </div>
+        <div class="panel">
+          <h3><i class="fa-solid fa-list" style="margin-right:6px"></i> Published Members</h3>
+          <div class="search-row"><button class="btn-refresh" onclick="loadMembersAdmin()">↻ Refresh</button></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Photo</th><th>Name</th><th>Role</th><th>Order</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody id="members-tbody"><tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text3)">Loading...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="page-events" class="page hidden">
+        <div class="page-header">
+          <div>
+            <h1>Campus Events</h1>
+            <p>Shown on the student landing page · multi-photo carousel · full CRUD</p>
+          </div>
+        </div>
+        <div class="panel">
+          <h3><i class="fa-solid fa-plus" style="margin-right:6px"></i> Add / Edit Event</h3>
+          <form id="event-form" onsubmit="return saveEvent(event)">
+            <input type="hidden" id="e-id" value="">
+            <div class="form-grid">
+              <div class="form-group full"><label>Title *</label><input type="text" id="e-title" required placeholder="e.g. Krishi Mela 2026"></div>
+              <div class="form-group full"><label>Description</label><textarea id="e-description" rows="3" placeholder="Short description for students"></textarea></div>
+              <div class="form-group"><label>Date</label><input type="text" id="e-date" placeholder="e.g. 15 Jan 2026"></div>
+              <div class="form-group"><label>Time</label><input type="text" id="e-time" placeholder="e.g. 10:00 AM"></div>
+              <div class="form-group"><label>Location</label><input type="text" id="e-location" placeholder="e.g. Main Auditorium"></div>
+              <div class="form-group"><label>Display order</label><input type="number" id="e-order" value="0" min="0"></div>
+              <div class="form-group"><label>Status</label>
+                <select id="e-active"><option value="true">Visible</option><option value="false">Hidden</option></select>
+              </div>
+              <div class="form-group full">
+                <label>Event photos (up to 8 · JPEG/PNG)</label>
+                <input type="file" id="e-photos-file" accept="image/jpeg,image/png,image/webp" multiple onchange="previewEventPhotos(this)">
+                <div id="e-photos-preview" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"></div>
+                <small style="color:var(--text3);font-size:0.74rem">Photos are compressed client-side and stored as JSON image list for the student carousel.</small>
+              </div>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+              <button type="submit" class="btn-primary" style="width:auto;padding:11px 24px"><i class="fa-solid fa-save"></i> Save Event</button>
+              <button type="button" class="btn-cancel" onclick="resetEventForm()">Clear form</button>
+            </div>
+          </form>
+        </div>
+        <div class="panel">
+          <h3><i class="fa-solid fa-list" style="margin-right:6px"></i> Existing Events</h3>
+          <div class="search-row"><button class="btn-refresh" onclick="loadEventsAdmin()">↻ Refresh</button></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Title</th><th>Date</th><th>Photos</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody id="events-tbody"><tr><td colspan="5" style="text-align:center;padding:20px;color:var(--text3)">Loading...</td></tr></tbody>
             </table>
           </div>
         </div>
@@ -1381,7 +1490,7 @@ function logout() {
   destroyCharts();
   closeSidebar();
   // Always hide restricted nav on logout
-  ['nav-users','nav-notices','nav-backup','nav-reports'].forEach(id => {
+  ['nav-users','nav-notices','nav-members','nav-events','nav-backup','nav-reports'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.classList.add('hidden');
   });
@@ -1460,11 +1569,18 @@ function enterApp() {
   const navBackup = document.getElementById('nav-backup');
   if (role === 'admin') {
     if (navUsers) navUsers.classList.remove('hidden');
-    if (navNotices) navNotices.classList.remove('hidden');
   } else {
     if (navUsers) navUsers.classList.add('hidden');
-    if (navNotices) navNotices.classList.add('hidden');
   }
+  // Notices + Members + Events: admin, principal, librarian, staff
+  const canContent = ['admin', 'principal', 'librarian', 'staff'].includes(role);
+  const navMembers = document.getElementById('nav-members');
+  const navEvents = document.getElementById('nav-events');
+  [navNotices, navMembers, navEvents].forEach(el => {
+    if (!el) return;
+    if (canContent) el.classList.remove('hidden');
+    else el.classList.add('hidden');
+  });
   const navReports = document.getElementById('nav-reports');
   if (navReports) {
     if (role === 'admin' || role === 'principal' || role === 'librarian') navReports.classList.remove('hidden');
@@ -1540,6 +1656,8 @@ function showPage(page) {
   }
   if (page === 'users') loadUsers();
   if (page === 'notices') loadNoticesAdmin();
+  if (page === 'members') loadMembersAdmin();
+  if (page === 'events') loadEventsAdmin();
   if (page === 'dashboard' && allPapers.length) renderCharts(allPapers);
   if (page === 'workflow') loadWorkflow();
   if (page === 'submit') {
@@ -2335,7 +2453,7 @@ async function loadPublicNotices() {
 
 /* ── Admin notice management ── */
 async function loadNoticesAdmin() {
-  if (currentUser?.role !== 'admin') return;
+  if (!canManageContent()) return;
   const tbody = document.getElementById('notices-tbody');
   if (!tbody) return;
   tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text3)">Loading...</td></tr>';
@@ -2367,7 +2485,7 @@ async function loadNoticesAdmin() {
 }
 async function createNotice(e) {
   e.preventDefault();
-  if (currentUser?.role !== 'admin') { showToast('Admin only', 'error'); return false; }
+  if (!canManageContent()) { showToast('Not permitted', 'error'); return false; }
   try {
     await api('addNotice', {
       title: document.getElementById('n-title').value.trim(),
@@ -2403,6 +2521,306 @@ async function deleteNotice(id) {
     showToast(err.message, 'error');
   }
 }
+
+
+
+/* ── Content managers: admin | principal | librarian | staff ── */
+function canManageContent() {
+  const r = String(currentUser?.role || '').toLowerCase();
+  return ['admin', 'principal', 'librarian', 'staff'].includes(r);
+}
+
+/** Resize image file to max edge and JPEG quality → data URL */
+function compressImageFile(file, maxEdge, quality) {
+  maxEdge = maxEdge || 480;
+  quality = quality || 0.72;
+  return new Promise((resolve, reject) => {
+    if (!file || !file.type || file.type.indexOf('image/') !== 0) {
+      reject(new Error('Not an image file'));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read file'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Invalid image'));
+      img.onload = () => {
+        let w = img.width, h = img.height;
+        if (w > maxEdge || h > maxEdge) {
+          if (w >= h) { h = Math.round(h * maxEdge / w); w = maxEdge; }
+          else { w = Math.round(w * maxEdge / h); h = maxEdge; }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        let dataUrl = canvas.toDataURL('image/jpeg', quality);
+        // If still large, reduce quality
+        let q = quality;
+        while (dataUrl.length > 120000 && q > 0.4) {
+          q -= 0.08;
+          dataUrl = canvas.toDataURL('image/jpeg', q);
+        }
+        resolve(dataUrl);
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+/* ── Members admin ── */
+let memberPhotoData = '';
+async function previewMemberPhoto(input) {
+  const file = input.files && input.files[0];
+  const box = document.getElementById('m-photo-preview');
+  if (!file) return;
+  try {
+    const dataUrl = await compressImageFile(file, 360, 0.7);
+    memberPhotoData = dataUrl;
+    document.getElementById('m-photo-base64').value = dataUrl;
+    box.innerHTML = '<img src="' + dataUrl + '" alt="Preview" style="width:88px;height:88px;border-radius:50%;object-fit:cover;border:2px solid var(--border2)">'+
+      '<span style="font-size:0.78rem;color:var(--success);font-weight:700">Ready · ' + Math.round(dataUrl.length / 1024) + ' KB encoded</span>';
+  } catch (err) {
+    showToast(err.message || 'Photo failed', 'error');
+  }
+}
+function resetMemberForm() {
+  document.getElementById('member-form').reset();
+  document.getElementById('m-id').value = '';
+  document.getElementById('m-photo-base64').value = '';
+  memberPhotoData = '';
+  document.getElementById('m-photo-preview').innerHTML = '<span style="font-size:0.8rem;color:var(--text3)">No photo selected</span>';
+}
+async function loadMembersAdmin() {
+  if (!canManageContent()) return;
+  const tbody = document.getElementById('members-tbody');
+  if (!tbody) return;
+  tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text3)">Loading...</td></tr>';
+  try {
+    const data = await api('listMembers');
+    const members = data.members || [];
+    if (!members.length) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text3)">No members yet. Add one above.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = members.map(m => {
+      const photo = (m.photo_base64 || '').indexOf('data:image/') === 0
+        ? '<img src="' + m.photo_base64 + '" alt="" style="width:42px;height:42px;border-radius:50%;object-fit:cover">'
+        : '—';
+      const active = m.active !== false && String(m.active).toLowerCase() !== 'false';
+      return '<tr>' +
+        '<td>' + photo + '</td>' +
+        '<td><strong>' + escapeHTML(m.full_name) + '</strong></td>' +
+        '<td>' + escapeHTML(m.role || m.designation || '—') + '</td>' +
+        '<td>' + (m.display_order || 0) + '</td>' +
+        '<td>' + (active ? '<span class="badge badge-ok">Visible</span>' : '<span class="badge badge-soon">Hidden</span>') + '</td>' +
+        '<td style="white-space:nowrap">' +
+        '<button class="btn-sm btn-edit" onclick="editMember(' + JSON.stringify(String(m.id)) + ')">Edit</button> ' +
+        '<button class="btn-sm btn-edit" onclick="toggleMember(' + JSON.stringify(String(m.id)) + ')">' + (active ? 'Hide' : 'Show') + '</button> ' +
+        '<button class="btn-sm btn-del" onclick="deleteMember(' + JSON.stringify(String(m.id)) + ')">Delete</button>' +
+        '</td></tr>';
+    }).join('');
+  } catch (err) {
+    tbody.innerHTML = '<tr><td colspan="6" style="color:var(--danger)">' + escapeHTML(err.message) + '</td></tr>';
+  }
+}
+async function saveMember(e) {
+  e.preventDefault();
+  if (!canManageContent()) { showToast('Not permitted', 'error'); return false; }
+  const payload = {
+    id: document.getElementById('m-id').value.trim(),
+    full_name: document.getElementById('m-name').value.trim(),
+    role: document.getElementById('m-role').value.trim(),
+    designation: document.getElementById('m-designation').value.trim(),
+    college_code: document.getElementById('m-college').value,
+    bio: document.getElementById('m-bio').value.trim(),
+    display_order: parseInt(document.getElementById('m-order').value, 10) || 0,
+    active: document.getElementById('m-active').value === 'true',
+    photo_base64: document.getElementById('m-photo-base64').value || memberPhotoData || ''
+  };
+  try {
+    await api('saveMember', payload);
+    showToast(payload.id ? 'Member updated' : 'Member added');
+    resetMemberForm();
+    loadMembersAdmin();
+  } catch (err) {
+    showToast(err.message || 'Save failed', 'error');
+  }
+  return false;
+}
+async function editMember(id) {
+  try {
+    const data = await api('listMembers');
+    const m = (data.members || []).find(x => String(x.id) === String(id));
+    if (!m) { showToast('Not found', 'error'); return; }
+    document.getElementById('m-id').value = m.id;
+    document.getElementById('m-name').value = m.full_name || '';
+    document.getElementById('m-role').value = m.role || '';
+    document.getElementById('m-designation').value = m.designation || '';
+    document.getElementById('m-college').value = m.college_code || '';
+    document.getElementById('m-bio').value = m.bio || '';
+    document.getElementById('m-order').value = m.display_order || 0;
+    document.getElementById('m-active').value = m.active ? 'true' : 'false';
+    memberPhotoData = m.photo_base64 || '';
+    document.getElementById('m-photo-base64').value = memberPhotoData;
+    const box = document.getElementById('m-photo-preview');
+    if (memberPhotoData.indexOf('data:image/') === 0) {
+      box.innerHTML = '<img src="' + memberPhotoData + '" alt="" style="width:88px;height:88px;border-radius:50%;object-fit:cover;border:2px solid var(--border2)"><span style="font-size:0.78rem;color:var(--text3)">Current photo (upload to replace)</span>';
+    } else {
+      box.innerHTML = '<span style="font-size:0.8rem;color:var(--text3)">No photo on file</span>';
+    }
+    showPage('members');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+async function toggleMember(id) {
+  try {
+    await api('toggleMember', { id });
+    showToast('Status updated');
+    loadMembersAdmin();
+  } catch (err) { showToast(err.message, 'error'); }
+}
+async function deleteMember(id) {
+  if (!confirm('Delete this member profile permanently?')) return;
+  try {
+    await api('deleteMember', { id });
+    showToast('Member deleted');
+    loadMembersAdmin();
+  } catch (err) { showToast(err.message, 'error'); }
+}
+
+/* ── Events admin ── */
+let eventImagesData = [];
+async function previewEventPhotos(input) {
+  const files = input.files ? Array.from(input.files).slice(0, 8) : [];
+  const box = document.getElementById('e-photos-preview');
+  if (!files.length) return;
+  try {
+    const encoded = [];
+    for (const f of files) {
+      encoded.push(await compressImageFile(f, 900, 0.68));
+    }
+    eventImagesData = encoded;
+    box.innerHTML = encoded.map((src, i) =>
+      '<div style="position:relative"><img src="' + src + '" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:10px;border:1px solid var(--border)">' +
+      '<button type="button" class="btn-sm btn-del" style="position:absolute;top:-6px;right:-6px;padding:2px 6px" onclick="removeEventPhoto(' + i + ')">×</button></div>'
+    ).join('') + '<span style="font-size:0.78rem;color:var(--text3);align-self:center">' + encoded.length + ' photo(s)</span>';
+  } catch (err) {
+    showToast(err.message || 'Photo encode failed', 'error');
+  }
+}
+function removeEventPhoto(idx) {
+  eventImagesData.splice(idx, 1);
+  const box = document.getElementById('e-photos-preview');
+  box.innerHTML = eventImagesData.map((src, i) =>
+    '<div style="position:relative"><img src="' + src + '" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:10px;border:1px solid var(--border)">' +
+    '<button type="button" class="btn-sm btn-del" style="position:absolute;top:-6px;right:-6px;padding:2px 6px" onclick="removeEventPhoto(' + i + ')">×</button></div>'
+  ).join('');
+}
+function resetEventForm() {
+  document.getElementById('event-form').reset();
+  document.getElementById('e-id').value = '';
+  eventImagesData = [];
+  document.getElementById('e-photos-preview').innerHTML = '';
+}
+async function loadEventsAdmin() {
+  if (!canManageContent()) return;
+  const tbody = document.getElementById('events-tbody');
+  if (!tbody) return;
+  tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:20px;color:var(--text3)">Loading...</td></tr>';
+  try {
+    const data = await api('listEvents');
+    const events = data.events || [];
+    if (!events.length) {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:20px;color:var(--text3)">No events yet.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = events.map(ev => {
+      const active = ev.active !== false && String(ev.active).toLowerCase() !== 'false';
+      const nImg = (ev.images || []).length;
+      return '<tr>' +
+        '<td><strong>' + escapeHTML(ev.title) + '</strong><div style="font-size:0.78rem;color:var(--text3)">' + escapeHTML((ev.location || '').slice(0, 40)) + '</div></td>' +
+        '<td>' + escapeHTML(ev.event_date || '—') + (ev.event_time ? '<div style="font-size:0.75rem;color:var(--text3)">' + escapeHTML(ev.event_time) + '</div>' : '') + '</td>' +
+        '<td>' + nImg + '</td>' +
+        '<td>' + (active ? '<span class="badge badge-ok">Visible</span>' : '<span class="badge badge-soon">Hidden</span>') + '</td>' +
+        '<td style="white-space:nowrap">' +
+        '<button class="btn-sm btn-edit" onclick="editEvent(' + JSON.stringify(String(ev.id)) + ')">Edit</button> ' +
+        '<button class="btn-sm btn-edit" onclick="toggleEvent(' + JSON.stringify(String(ev.id)) + ')">' + (active ? 'Hide' : 'Show') + '</button> ' +
+        '<button class="btn-sm btn-del" onclick="deleteEvent(' + JSON.stringify(String(ev.id)) + ')">Delete</button>' +
+        '</td></tr>';
+    }).join('');
+  } catch (err) {
+    tbody.innerHTML = '<tr><td colspan="5" style="color:var(--danger)">' + escapeHTML(err.message) + '</td></tr>';
+  }
+}
+async function saveEvent(e) {
+  e.preventDefault();
+  if (!canManageContent()) { showToast('Not permitted', 'error'); return false; }
+  const payload = {
+    id: document.getElementById('e-id').value.trim(),
+    title: document.getElementById('e-title').value.trim(),
+    description: document.getElementById('e-description').value.trim(),
+    event_date: document.getElementById('e-date').value.trim(),
+    event_time: document.getElementById('e-time').value.trim(),
+    location: document.getElementById('e-location').value.trim(),
+    display_order: parseInt(document.getElementById('e-order').value, 10) || 0,
+    active: document.getElementById('e-active').value === 'true',
+    images: eventImagesData.slice()
+  };
+  try {
+    await api('saveEvent', payload);
+    showToast(payload.id ? 'Event updated' : 'Event created');
+    resetEventForm();
+    loadEventsAdmin();
+  } catch (err) {
+    showToast(err.message || 'Save failed', 'error');
+  }
+  return false;
+}
+async function editEvent(id) {
+  try {
+    const data = await api('listEvents');
+    const ev = (data.events || []).find(x => String(x.id) === String(id));
+    if (!ev) { showToast('Not found', 'error'); return; }
+    document.getElementById('e-id').value = ev.id;
+    document.getElementById('e-title').value = ev.title || '';
+    document.getElementById('e-description').value = ev.description || '';
+    document.getElementById('e-date').value = ev.event_date || '';
+    document.getElementById('e-time').value = ev.event_time || '';
+    document.getElementById('e-location').value = ev.location || '';
+    document.getElementById('e-order').value = ev.display_order || 0;
+    document.getElementById('e-active').value = ev.active ? 'true' : 'false';
+    eventImagesData = Array.isArray(ev.images) ? ev.images.slice() : [];
+    const box = document.getElementById('e-photos-preview');
+    box.innerHTML = eventImagesData.map((src, i) =>
+      '<div style="position:relative"><img src="' + src + '" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:10px;border:1px solid var(--border)">' +
+      '<button type="button" class="btn-sm btn-del" style="position:absolute;top:-6px;right:-6px;padding:2px 6px" onclick="removeEventPhoto(' + i + ')">×</button></div>'
+    ).join('');
+    showPage('events');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+async function toggleEvent(id) {
+  try {
+    await api('toggleEvent', { id });
+    showToast('Status updated');
+    loadEventsAdmin();
+  } catch (err) { showToast(err.message, 'error'); }
+}
+async function deleteEvent(id) {
+  if (!confirm('Delete this event permanently?')) return;
+  try {
+    await api('deleteEvent', { id });
+    showToast('Event deleted');
+    loadEventsAdmin();
+  } catch (err) { showToast(err.message, 'error'); }
+}
+
 
 /* ═══════════════════════════════════════════════════════════
    WORKFLOW ENGINE — Soft Copy → Resource → Data Entry → Verification
